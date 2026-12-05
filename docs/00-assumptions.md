@@ -1,0 +1,66 @@
+# 0. Asumsi & Business Rules
+
+Soal hanya memberi user story tingkat tinggi. Dokumen ini mencatat tafsiran yang dipakai di semua dokumen lain, supaya ERD, API, dan screen behavior konsisten satu sama lain.
+
+## 0.1 User Story → Business Rule
+
+| ID | User Story (soal) | Business Rule yang diturunkan |
+|----|-------------------|-------------------------------|
+| US-01 | Registrasi dengan data diri, email, nomor telepon, upload foto + KTP | **BR-01** Email dan nomor telepon unik, masing-masing diverifikasi dengan OTP.<br>**BR-02** Data diri minimal: nama lengkap sesuai KTP, NIK (16 digit, unik), tempat & tanggal lahir, alamat, pekerjaan, penghasilan per bulan.<br>**BR-03** Wajib upload foto selfie dan foto KTP (JPG/PNG, maks. 5 MB). File disimpan di private object storage, tidak pernah diakses langsung oleh publik.<br>**BR-04** Setelah submit, status KYC = `PENDING`. User baru boleh mengajukan pinjaman jika KYC = `VERIFIED`. |
+| US-02 | Login dengan password atau biometric | **BR-05** Login utama dengan email/nomor HP + password.<br>**BR-06** Biometric opsional, diaktifkan setelah login password berhasil, hanya jika perangkat mendukung. Data biometrik **tidak pernah dikirim ke server**: biometric hanya membuka refresh token yang tersimpan di Keystore (Android) / Keychain (iOS).<br>**BR-07** 5x password salah berturut-turut → akun dikunci 30 menit. |
+| US-03 | Melihat sisa hutang dan tagihan per bulan (jika ada) | **BR-08** Dashboard menampilkan sisa hutang (total cicilan yang belum dibayar), tagihan bulan berjalan beserta jatuh temponya, dan jadwal cicilan. Jika tidak ada pinjaman aktif, tampil empty state + tombol "Ajukan Pinjaman". |
+| US-04 | Pinjam maks. Rp12.000.000, tenor maks. 1 tahun | **BR-09** Nominal Rp1.000.000 s.d. Rp12.000.000, kelipatan Rp100.000.<br>**BR-10** Tenor 1–12 bulan, cicilan bulanan.<br>**BR-11** Bunga flat per bulan, nilainya disimpan sebagai parameter produk (tabel `loan_products`), bukan hardcode. Ilustrasi di dokumen ini memakai 1,5% per bulan. |
+| US-05 | Pengajuan diproses dengan hasil diterima atau ditolak | **BR-12** Pengajuan dinilai otomatis oleh scoring engine (lihat 0.3). Hasilnya `APPROVED`, `REJECTED`, atau `MANUAL_REVIEW` (diputuskan analis kredit di back-office, SLA 1×24 jam).<br>**BR-13** User selalu mendapat hasil akhir diterima atau ditolak, beserta alasan singkat jika ditolak. |
+| US-06 | Jika diterima, notifikasi lewat email dan nomor telepon terdaftar | **BR-14** Saat `APPROVED`: kirim email + SMS/WhatsApp, ditambah push notification. Pengiriman asynchronous dengan retry; kegagalan kirim tidak membatalkan approval.<br>**BR-15** Saat `REJECTED`: push notification + email (tidak diminta soal, tapi baik untuk UX). |
+| US-07 | Tidak bisa meminjam jika ada pinjaman yang masih diproses / belum lunas | **BR-16** User hanya boleh punya **satu pinjaman aktif**. Status aktif: `SUBMITTED`, `MANUAL_REVIEW`, `APPROVED`, `DISBURSED`. Pengajuan baru diblokir sampai status pinjaman sebelumnya `PAID_OFF` atau `REJECTED`/`CANCELLED`.<br>**BR-17** Aturan BR-16 ditegakkan di tiga lapis: UI (tombol disabled + penjelasan), API (HTTP 409), dan database (partial unique index) supaya aman dari request ganda. |
+
+## 0.2 Lifecycle Pinjaman
+
+```mermaid
+stateDiagram-v2
+    [*] --> SUBMITTED : user mengajukan
+    SUBMITTED --> APPROVED : skor tinggi
+    SUBMITTED --> REJECTED : skor rendah / gagal rule
+    SUBMITTED --> MANUAL_REVIEW : skor borderline
+    MANUAL_REVIEW --> APPROVED : analis setuju
+    MANUAL_REVIEW --> REJECTED : analis tolak
+    SUBMITTED --> CANCELLED : user batalkan
+    APPROVED --> DISBURSED : dana ditransfer
+    DISBURSED --> PAID_OFF : semua cicilan lunas
+    REJECTED --> [*]
+    CANCELLED --> [*]
+    PAID_OFF --> [*]
+```
+
+## 0.3 Aturan Scoring (Ilustrasi)
+
+Scoring engine adalah modul rule-based yang parameternya bisa diubah tanpa deploy ulang.
+
+1. **Hard rule** (gagal satu → langsung `REJECTED`): KYC belum `VERIFIED`, usia di luar 21–60 tahun, NIK masuk blacklist, cicilan per bulan > 30% penghasilan.
+2. **Skor** 0–100 dari penghasilan, pekerjaan, riwayat pinjaman di aplikasi, dan (opsional) data biro kredit / SLIK OJK.
+3. **Keputusan**: skor ≥ 70 → `APPROVED`; 50–69 → `MANUAL_REVIEW`; < 50 → `REJECTED`.
+
+## 0.4 Rumus Cicilan (Bunga Flat)
+
+```
+bunga_per_bulan = pokok × suku_bunga_bulanan
+cicilan_bulanan = (pokok / tenor) + bunga_per_bulan
+total_bayar     = cicilan_bulanan × tenor
+```
+
+Contoh: Rp12.000.000, tenor 12 bulan, 1,5%/bulan → cicilan Rp1.180.000/bulan, total Rp14.160.000.
+Pembulatan ke atas ke Rp100 terdekat; selisih pembulatan dibebankan di cicilan terakhir.
+
+## 0.5 Di Luar Scope
+
+Dicatat supaya batasnya jelas, bukan berarti tidak penting:
+
+- Detail proses pencairan (integrasi bank / payment gateway) dan pembayaran cicilan. Didesain sebagai integrasi eksternal saja.
+- Denda keterlambatan dan penagihan (collection).
+- Desain UI visual (warna, tipografi). Dokumen ini fokus pada alur dan perilaku.
+- Web back-office hanya digambarkan di level arsitektur dan API manual review.
+
+## 0.6 Kepatuhan (Konteks Indonesia)
+
+- **OJK (POJK 10/2022, LPBBTI)**: batas manfaat ekonomi (bunga + biaya) mengikuti ketentuan OJK yang berlaku, sehingga suku bunga dibuat sebagai parameter.
+- **UU PDP No. 27/2022**: data pribadi (NIK, foto KTP, selfie) dienkripsi, akses dibatasi per peran, ada persetujuan (consent) eksplisit saat registrasi, dan setiap akses tercatat di audit log.
