@@ -1,7 +1,7 @@
 # Aplikasi Pinjaman Online PT. XYZ — Application Design
 
 Dokumen desain untuk technical assessment **Solution Analyst**: aplikasi mobile pinjaman online PT. XYZ.
-Semua diagram ditulis dengan [Mermaid](https://mermaid.js.org/), jadi langsung tampil di GitHub.
+Diagram dibuat dengan [draw.io](https://www.drawio.com/) dan disimpan sebagai `.drawio.svg` di [`docs/diagrams/`](docs/diagrams/). File ini tampil sebagai gambar di GitHub dan tetap bisa diedit langsung di draw.io. ERD ditulis dalam [DBML](https://dbml.dbdiagram.io/) dan bisa dibuka di [dbdiagram.io](https://dbdiagram.io/).
 
 ## Daftar Isi
 

@@ -16,21 +16,7 @@ Soal hanya memberi user story tingkat tinggi. Dokumen ini mencatat tafsiran yang
 
 ## 0.2 Lifecycle Pinjaman
 
-```mermaid
-stateDiagram-v2
-    [*] --> SUBMITTED : user mengajukan
-    SUBMITTED --> APPROVED : skor tinggi
-    SUBMITTED --> REJECTED : skor rendah / gagal rule
-    SUBMITTED --> MANUAL_REVIEW : skor borderline
-    MANUAL_REVIEW --> APPROVED : analis setuju
-    MANUAL_REVIEW --> REJECTED : analis tolak
-    SUBMITTED --> CANCELLED : user batalkan
-    APPROVED --> DISBURSED : dana ditransfer
-    DISBURSED --> PAID_OFF : semua cicilan lunas
-    REJECTED --> [*]
-    CANCELLED --> [*]
-    PAID_OFF --> [*]
-```
+![State diagram lifecycle pinjaman](diagrams/00-loan-state.drawio.svg)
 
 ## 0.3 Aturan Scoring (Ilustrasi)
 

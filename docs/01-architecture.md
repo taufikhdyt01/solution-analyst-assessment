@@ -4,74 +4,11 @@
 
 Gambaran sistem dari luar: siapa yang memakai dan sistem eksternal apa saja yang terlibat.
 
-```mermaid
-flowchart LR
-    user(["👤 Peminjam<br/>(Mobile App)"])
-    analyst(["👤 Analis Kredit / Admin<br/>(Back-office Web)"])
-
-    system["<b>Sistem Pinjaman Online PT. XYZ</b><br/>Registrasi, KYC, pengajuan,<br/>scoring, tagihan, notifikasi"]
-
-    ekyc["e-KYC Provider<br/>(verifikasi NIK Dukcapil<br/>& face match)"]
-    bureau["Biro Kredit / SLIK OJK"]
-    email["Email Provider"]
-    sms["SMS / WhatsApp Gateway"]
-    push["FCM / APNs<br/>(Push Notification)"]
-    pay["Payment Gateway<br/>(pencairan & pembayaran)"]
-
-    user -- "HTTPS / REST" --> system
-    analyst -- "HTTPS / REST" --> system
-    system --> ekyc
-    system --> bureau
-    system --> email
-    system --> sms
-    system --> push
-    system <--> pay
-```
+![System context diagram](diagrams/01-system-context.drawio.svg)
 
 ## 1.2 Container Diagram
 
-```mermaid
-flowchart LR
-    subgraph clients["Clients"]
-        mobile["📱 Mobile App<br/><i>Flutter</i>"]
-        web["🖥️ Back-office Web<br/><i>React SPA</i>"]
-    end
-
-    waf["WAF +<br/>Load Balancer"]
-
-    subgraph app["Go Modular Monolith"]
-        api["<b>API Server</b><br/>Auth · User & KYC<br/>Loan · Scoring<br/>Notification · Admin"]
-        mq[["RabbitMQ<br/><i>event & job queue</i>"]]
-        worker["<b>Worker</b><br/>scoring, notifikasi,<br/>scheduler tagihan"]
-        api -- "publish<br/>(outbox)" --> mq -- "consume" --> worker
-    end
-
-    subgraph data["Data Stores"]
-        pg[("PostgreSQL<br/><i>primary + replica</i>")]
-        redis[("Redis<br/><i>OTP, rate limit,<br/>token denylist</i>")]
-        s3[("Object Storage<br/><i>KTP & selfie,<br/>private + SSE</i>")]
-    end
-
-    subgraph ext["External Services"]
-        ekyc["e-KYC Provider"]
-        bureau["Biro Kredit"]
-        notif["Email · SMS/WA<br/>FCM/APNs"]
-        pay["Payment Gateway"]
-    end
-
-    mobile --> waf
-    web --> waf
-    waf --> api
-    mobile -. "presigned URL" .-> s3
-    api --> pg
-    api --> redis
-    api --> s3
-    worker --> pg
-    worker --> ekyc
-    worker --> bureau
-    worker --> notif
-    worker <--> pay
-```
+![Container diagram](diagrams/01-container.drawio.svg)
 
 ### Tanggung Jawab Tiap Container
 
@@ -89,24 +26,7 @@ flowchart LR
 
 ## 1.3 Modul Backend
 
-```mermaid
-flowchart LR
-    auth["<b>Auth</b><br/>login, token, OTP,<br/>device & biometric"]
-    user["<b>User & KYC</b><br/>profil, dokumen,<br/>status KYC"]
-    loan["<b>Loan</b><br/>simulasi, pengajuan,<br/>jadwal cicilan, tagihan"]
-    scoring["<b>Scoring</b><br/>hard rule, skor,<br/>keputusan"]
-    notif["<b>Notification</b><br/>template, channel,<br/>riwayat kirim"]
-    admin["<b>Admin</b><br/>manual review,<br/>RBAC, audit"]
-
-    loan -- "cek KYC" --> user
-    loan -- "LoanSubmitted" --> scoring
-    scoring -- "LoanDecided" --> loan
-    loan -- "LoanApproved / Rejected" --> notif
-    user -- "KycVerified / Rejected" --> notif
-    admin -- "keputusan manual" --> loan
-    admin -- "verifikasi manual" --> user
-    auth -. "identitas user" .-> user
-```
+![Modul backend dan event antar modul](diagrams/01-backend-modules.drawio.svg)
 
 Aturan antar modul:
 - Tiap modul memiliki tabelnya sendiri; modul lain tidak boleh query tabel itu langsung, hanya lewat interface Go modul pemiliknya.
@@ -140,21 +60,7 @@ Aturan antar modul:
 
 ## 1.5 Arsitektur Mobile App
 
-```mermaid
-flowchart TB
-    ui["<b>Presentation</b><br/>Screen & Widget"]
-    bloc["<b>State</b><br/>Bloc / Cubit per fitur"]
-    domain["<b>Domain</b><br/>Use case & entity"]
-    repo["<b>Data</b><br/>Repository"]
-    remote["API Client<br/><i>Dio + interceptor token</i>"]
-    local["Local Storage<br/><i>secure storage (token),<br/>cache dashboard</i>"]
-    platform["Platform<br/><i>biometric, kamera,<br/>push notification</i>"]
-
-    ui --> bloc --> domain --> repo
-    repo --> remote
-    repo --> local
-    domain --> platform
-```
+![Layer arsitektur mobile app](diagrams/01-mobile-layers.drawio.svg)
 
 Kode dikelompokkan per fitur (`auth`, `registration`, `dashboard`, `loan`, `profile`), masing-masing dengan lapisan di atas. Interceptor HTTP otomatis memperbarui access token yang kedaluwarsa memakai refresh token.
 
