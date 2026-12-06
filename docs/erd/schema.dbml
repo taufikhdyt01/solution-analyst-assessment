@@ -222,6 +222,7 @@ Table loans {
   user_id uuid [not null, ref: > users.id]
   product_id uuid [not null, ref: > loan_products.id]
   bank_account_id uuid [not null, ref: > bank_accounts.id, note: 'rekening tujuan pencairan']
+  lender_id uuid [ref: >? lenders.id, note: 'pemberi dana; diisi saat pendanaan dicocokkan setelah APPROVED']
   amount numeric(15,2) [not null]
   tenor_months smallint [not null]
   monthly_interest_rate numeric(6,4) [not null, note: 'snapshot dari produk saat pengajuan']
@@ -235,6 +236,7 @@ Table loans {
   disbursement_ref varchar(100) [unique, note: 'gateway_ref pencairan; menjaga webhook pencairan tetap idempoten']
   submitted_at timestamptz [not null, default: `now()`]
   decided_at timestamptz
+  funded_at timestamptz
   disbursed_at timestamptz
   paid_off_at timestamptz
   created_at timestamptz [not null, default: `now()`]
@@ -245,6 +247,15 @@ Table loans {
     (user_id, status)
     status
   }
+}
+
+Table lenders {
+  id uuid [pk]
+  name varchar(100) [not null, note: 'contoh: bank / multifinance mitra channeling']
+  lender_type varchar(20) [not null, note: 'INSTITUTION (fokus desain ini) / RETAIL']
+  funding_quota numeric(18,2) [not null, note: 'sisa kuota pendanaan']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
 }
 
 Table loan_status_histories {
@@ -379,6 +390,7 @@ TableGroup user_kyc {
 
 TableGroup loan {
   loan_products
+  lenders
   loans
   loan_status_histories
   installments

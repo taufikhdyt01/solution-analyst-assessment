@@ -237,7 +237,7 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 | Elemen | Aturan |
 |--------|--------|
 | Ringkasan | Nominal, tenor, bunga, cicilan per bulan, total pengembalian, perkiraan jatuh tempo pertama, rekening (termasking), tujuan |
-| Link Perjanjian Pinjaman & Ringkasan Biaya | Membuka dokumen di bottom sheet; versi dokumen dikirim sebagai `agreement_version` |
+| Link Perjanjian Pinjam Meminjam, Perjanjian Layanan & Ringkasan Biaya | Membuka dokumen di bottom sheet (P2P lending: perjanjian dengan pemberi dana dan dengan PT. XYZ, lihat 0.7); versi dokumen dikirim sebagai `agreement_version` |
 | Checkbox persetujuan | Wajib dicentang |
 | Ajukan Sekarang | Aktif setelah checkbox dicentang |
 

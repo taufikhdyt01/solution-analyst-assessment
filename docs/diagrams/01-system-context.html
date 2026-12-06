@@ -82,7 +82,7 @@ h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(22px, 
 
 .scroller { overflow-x: auto; border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); }
 /* CANVAS SIZE: set width/height here AND on svg.edges AND its viewBox — keep the three in sync */
-.canvas { position: relative; width: 980px; height: 560px; background: var(--color-paper);
+.canvas { position: relative; width: 1100px; height: 560px; background: var(--color-paper);
   background-image:
     linear-gradient(var(--color-rule) 1px, transparent 1px),
     linear-gradient(90deg, var(--color-rule) 1px, transparent 1px);
@@ -145,7 +145,7 @@ h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(22px, 
 .node .name span, .node .role span { background: var(--color-veil); backdrop-filter: blur(1.5px);
   padding: 0 var(--space-xs); border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
-svg.edges { position:absolute; inset:0; width:980px; height:560px; pointer-events:none; }
+svg.edges { position:absolute; inset:0; width:1100px; height:560px; pointer-events:none; }
 .e  { stroke: var(--color-accent); stroke-width:1.6; fill:none; }   /* primary flow */
 .n  { stroke: var(--color-neutral); stroke-width:1.4; fill:none; }  /* internal */
 path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
@@ -176,7 +176,7 @@ path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
       <div class="kicker">PT. XYZ · aplikasi pinjaman online · system context</div>
       <h1>System Context</h1>
     </div>
-    <p class="lede">Siapa yang memakai sistem, dan sistem eksternal apa saja yang dihubungi untuk KYC, penilaian kredit, notifikasi, dan pembayaran.</p>
+    <p class="lede">Siapa yang memakai sistem, dan sistem eksternal yang dihubungi untuk KYC, penilaian kredit, pelaporan OJK, notifikasi, dan dana P2P.</p>
   </header>
 
   <div class="scroller">
@@ -186,12 +186,12 @@ path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
     <div class="group gb" style="left:180px; top:40px; width:370px; height:420px;">
       <div class="g-label"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1idWlsZGluZy0yIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMTAgMTJoNCIgLz4KICA8cGF0aCBkPSJNMTAgOGg0IiAvPgogIDxwYXRoIGQ9Ik0xNCAyMXYtM2EyIDIgMCAwIDAtNCAwdjMiIC8+CiAgPHBhdGggZD0iTTYgMTBINGEyIDIgMCAwIDAtMiAydjdhMiAyIDAgMCAwIDIgMmgxNmEyIDIgMCAwIDAgMi0yVjlhMiAyIDAgMCAwLTItMmgtMiIgLz4KICA8cGF0aCBkPSJNNiAyMVY1YTIgMiAwIDAgMSAyLTJoOGEyIDIgMCAwIDEgMiAydjE2IiAvPgo8L3N2Zz4K" alt="">Sistem Pinjaman Online PT. XYZ</div>
     </div>
-    <div class="group ga" style="left:630px; top:40px; width:320px; height:490px;">
+    <div class="group ga" style="left:610px; top:40px; width:460px; height:490px;">
       <div class="g-label">External services</div>
     </div>
 
     <!-- EDGES ============================================================= -->
-    <svg class="edges" viewBox="0 0 980 560" aria-hidden="true">
+    <svg class="edges" viewBox="0 0 1100 560" aria-hidden="true">
       <defs>
         <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/>
@@ -207,12 +207,12 @@ path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
       <text class="el a" x="382" y="122" text-anchor="middle">REST</text>
 
       <path class="n" d="M114 340 H236" marker-end="url(#ar)"/>
-      <text class="el" x="175" y="332" text-anchor="middle">HTTPS</text>
+      <text class="el" x="175" y="332" text-anchor="middle">VPN · SSO</text>
       <path class="n" d="M304 340 H460 V311" marker-end="url(#ar)"/>
       <text class="el" x="382" y="332" text-anchor="middle">REST</text>
 
-      <path class="e" d="M494 235 H626" marker-start="url(#ar)" marker-end="url(#ar)"/>
-      <text class="el a" x="560" y="227" text-anchor="middle">API · webhook</text>
+      <path class="e" d="M494 235 H606" marker-start="url(#ar)" marker-end="url(#ar)"/>
+      <text class="el a" x="550" y="227" text-anchor="middle">API · webhook</text>
     </svg>
 
     <!-- NODES ============================================================= -->
@@ -238,29 +238,42 @@ path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
       <div class="name"><span>Backend</span></div><div class="role"><span>kyc · loan · scoring</span></div>
     </div>
 
-    <div class="node" style="left:654px;top:100px">
+
+    <div class="node" style="left:634px;top:100px">
       <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zY2FuLWZhY2UiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iIzNkNDY2MCIKICBzdHJva2Utd2lkdGg9IjEuNyIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0zIDdWNWEyIDIgMCAwIDEgMi0yaDIiIC8+CiAgPHBhdGggZD0iTTE3IDNoMmEyIDIgMCAwIDEgMiAydjIiIC8+CiAgPHBhdGggZD0iTTIxIDE3djJhMiAyIDAgMCAxLTIgMmgtMiIgLz4KICA8cGF0aCBkPSJNNyAyMUg1YTIgMiAwIDAgMS0yLTJ2LTIiIC8+CiAgPHBhdGggZD0iTTggMTRzMS41IDIgNCAyIDQtMiA0LTIiIC8+CiAgPHBhdGggZD0iTTkgOWguMDEiIC8+CiAgPHBhdGggZD0iTTE1IDloLjAxIiAvPgo8L3N2Zz4K" alt=""></div>
       <div class="name"><span>e-KYC Provider</span></div><div class="role"><span>nik · face match</span></div>
     </div>
-    <div class="node" style="left:794px;top:100px">
+    <div class="node" style="left:774px;top:100px">
       <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1sYW5kbWFyayIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTEwIDE4di03IiAvPgogIDxwYXRoIGQ9Ik0xMS4xMTkgMi4yMDVhMiAyIDAgMCAxIDEuNzYyIDBsNy44NCAzLjg0NkEuNS41IDAgMCAxIDIwLjUgN2gtMTdhLjUuNSAwIDAgMS0uMjItLjk0OXoiIC8+CiAgPHBhdGggZD0iTTE0IDE4di03IiAvPgogIDxwYXRoIGQ9Ik0xOCAxOHYtNyIgLz4KICA8cGF0aCBkPSJNMyAyMmgxOCIgLz4KICA8cGF0aCBkPSJNNiAxOHYtNyIgLz4KPC9zdmc+Cg==" alt=""></div>
-      <div class="name"><span>Biro Kredit</span></div><div class="role"><span>slik ojk</span></div>
+      <div class="name"><span>Biro Kredit &amp; FDC</span></div><div class="role"><span>skor · cek fdc</span></div>
     </div>
-    <div class="node" style="left:654px;top:240px">
+    <div class="node" style="left:914px;top:100px">
+      <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1maWxlLWJhci1jaGFydCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTYgMjJhMiAyIDAgMCAxLTItMlY0YTIgMiAwIDAgMSAyLTJoOGEyLjQgMi40IDAgMCAxIDEuNzA0LjcwNmwzLjU4OCAzLjU4OEEyLjQgMi40IDAgMCAxIDIwIDh2MTJhMiAyIDAgMCAxLTIgMnoiIC8+CiAgPHBhdGggZD0iTTE0IDJ2NWExIDEgMCAwIDAgMSAxaDUiIC8+CiAgPHBhdGggZD0iTTggMTh2LTIiIC8+CiAgPHBhdGggZD0iTTEyIDE4di00IiAvPgogIDxwYXRoIGQ9Ik0xNiAxOHYtNiIgLz4KPC9zdmc+Cg==" alt=""></div>
+      <div class="name"><span>Pusdafil OJK</span></div><div class="role"><span>pelaporan harian</span></div>
+    </div>
+    <div class="node" style="left:634px;top:240px">
       <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1tYWlsIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJtMjIgNy04Ljk5MSA1LjcyN2EyIDIgMCAwIDEtMi4wMDkgMEwyIDciIC8+CiAgPHJlY3QgeD0iMiIgeT0iNCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjE2IiByeD0iMiIgLz4KPC9zdmc+Cg==" alt=""></div>
       <div class="name"><span>Email Provider</span></div><div class="role"><span>otp · notifikasi</span></div>
     </div>
-    <div class="node" style="left:794px;top:240px">
+    <div class="node" style="left:774px;top:240px">
       <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1tZXNzYWdlLXNxdWFyZS10ZXh0IgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMjIgMTdhMiAyIDAgMCAxLTIgMkg2LjgyOGEyIDIgMCAwIDAtMS40MTQuNTg2bC0yLjIwMiAyLjIwMkEuNzEuNzEgMCAwIDEgMiAyMS4yODZWNWEyIDIgMCAwIDEgMi0yaDE2YTIgMiAwIDAgMSAyIDJ6IiAvPgogIDxwYXRoIGQ9Ik03IDExaDEwIiAvPgogIDxwYXRoIGQ9Ik03IDE1aDYiIC8+CiAgPHBhdGggZD0iTTcgN2g4IiAvPgo8L3N2Zz4K" alt=""></div>
-      <div class="name"><span>SMS / WhatsApp</span></div><div class="role"><span>otp · notifikasi</span></div>
+      <div class="name"><span>SMS / WhatsApp</span></div><div class="role"><span>sms · wa fallback</span></div>
     </div>
-    <div class="node" style="left:654px;top:380px">
+    <div class="node" style="left:914px;top:240px">
       <div class="tile"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iNjAwIiBmaWxsPSJub25lIiB2aWV3Qm94PSIwIDAgNjAwIDYwMCI+PHBhdGggZmlsbD0iI0ZGOTEwMCIgZD0iTTIxMy45MTggNTYwLjQ5OWMyMy4yNDggOS4zNTcgNDguNDY5IDE0LjkwOSA3NC45NTIgMTUuODM0IDM1Ljg0IDEuMjUyIDY5LjkyMi02LjE1OCAxMDAuMzkxLTIwLjIzNC0zNi41MzctMTQuMzU1LTY5LjYyNy0zNS4zNDgtOTcuODY5LTYxLjQ0OC0xOC4zMDYgMjkuMzEtNDUuMzgyIDUyLjQ2Mi03Ny40NzQgNjUuODQ4WiIvPjxwYXRoIGZpbGw9IiNGRkM0MDAiIGQ9Ik0yOTEuMzg5IDQ5NC42NmMtNjQuNDY2LTU5LjYyMi0xMDMuNTc0LTE0NS45MTctMTAwLjI2OS0yNDAuNTY4LjEwOC0zLjA3My4yNy02LjE0NS40Ni05LjIxNmExNjYuOTkzIDE2Ni45OTMgMCAwIDAtMzYuMDA0LTUuMjQxIDE2Ny4wMDEgMTY3LjAwMSAwIDAgMC01MS4xODMgNi4xNTNjLTE3LjIxIDMwLjE0NS0yNy41OTQgNjQuNzMzLTI4Ljg4OCAxMDEuNzgxLTMuMzM5IDk1LjYxMSA1NC41MjIgMTc5LjE1NCAxMzguNDA5IDIxMi45MzkgMzIuMDkzLTEzLjM4NyA1OS4xNjgtMzYuNTEgNzcuNDc1LTY1Ljg0OFoiLz48cGF0aCBmaWxsPSIjRkY5MTAwIiBkPSJNMjkxLjM5IDQ5NC42NTdjMTQuOTg4LTIzLjk4NiAyNC4wNzUtNTIuMTA2IDI1LjEzMy04Mi40MDMgMi43ODMtNzkuNjk1LTUwLjc5Mi0xNDguMjUxLTEyNC45NDItMTY3LjM4MS0uMTkgMy4wNzEtLjM1MiA2LjE0My0uNDYgOS4yMTYtMy4zMDUgOTQuNjUxIDM1LjgwMyAxODAuOTQ2IDEwMC4yNjkgMjQwLjU2OFoiLz48cGF0aCBmaWxsPSIjREQyQzAwIiBkPSJNMzA4LjIzMSAyMC44NThDMjY2IDU0LjY5MSAyMzIuNjUyIDk5LjMwMiAyMTIuNDc1IDE1MC42OTNjLTExLjU1MSAyOS40MzYtMTguODEgNjEuMDU1LTIwLjkyOSA5NC4yIDc0LjE1IDE5LjEzIDEyNy43MjYgODcuNjg2IDEyNC45NDMgMTY3LjM4LTEuMDU4IDMwLjI5Ny0xMC4xNzIgNTguMzktMjUuMTM0IDgyLjQwNCAyOC4yNCAyNi4xMjcgNjEuMzMxIDQ3LjA5MyA5Ny44NjggNjEuNDQ3IDczLjMzNy0zMy45IDEyNS4zNy0xMDYuODQ2IDEyOC4zODMtMTkzLjEyNyAxLjk1Mi01NS45MDEtMTkuNTI2LTEwNS43MjQtNDkuODc1LTE0Ny43NzgtMzIuMDUxLTQ0LjQ3Ny0xNTkuNS0xOTQuMzYtMTU5LjUtMTk0LjM2WiIvPjwvc3ZnPg==" alt=""></div>
       <div class="name"><span>FCM / APNs</span></div><div class="role"><span>push notification</span></div>
     </div>
-    <div class="node" style="left:794px;top:380px">
+    <div class="node" style="left:634px;top:380px">
       <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1jcmVkaXQtY2FyZCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjE0IiB4PSIyIiB5PSI1IiByeD0iMiIgLz4KICA8bGluZSB4MT0iMiIgeDI9IjIyIiB5MT0iMTAiIHkyPSIxMCIgLz4KICA8cGF0aCBkPSJNNiAxNGgyIiAvPgo8L3N2Zz4K" alt=""></div>
-      <div class="name"><span>Payment Gateway</span></div><div class="role"><span>pencairan · cicilan</span></div>
+      <div class="name"><span>Payment Gateway</span></div><div class="role"><span>va · pencairan</span></div>
+    </div>
+    <div class="node" style="left:774px;top:380px">
+      <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS12YXVsdCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSIjM2Q0NjYwIgogIHN0cm9rZS13aWR0aD0iMS43IgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHJlY3Qgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiB4PSIzIiB5PSIzIiByeD0iMiIgLz4KICA8Y2lyY2xlIGN4PSI3LjUiIGN5PSI3LjUiIHI9Ii41IiBmaWxsPSJjdXJyZW50Q29sb3IiIC8+CiAgPHBhdGggZD0ibTcuOSA3LjkgMi43IDIuNyIgLz4KICA8Y2lyY2xlIGN4PSIxNi41IiBjeT0iNy41IiByPSIuNSIgZmlsbD0iY3VycmVudENvbG9yIiAvPgogIDxwYXRoIGQ9Im0xMy40IDEwLjYgMi43LTIuNyIgLz4KICA8Y2lyY2xlIGN4PSI3LjUiIGN5PSIxNi41IiByPSIuNSIgZmlsbD0iY3VycmVudENvbG9yIiAvPgogIDxwYXRoIGQ9Im03LjkgMTYuMSAyLjctMi43IiAvPgogIDxjaXJjbGUgY3g9IjE2LjUiIGN5PSIxNi41IiByPSIuNSIgZmlsbD0iY3VycmVudENvbG9yIiAvPgogIDxwYXRoIGQ9Im0xMy40IDEzLjQgMi43IDIuNyIgLz4KICA8Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIyIiAvPgo8L3N2Zz4K" alt=""></div>
+      <div class="name"><span>Bank Escrow</span></div><div class="role"><span>escrow bank mitra</span></div>
+    </div>
+    <div class="node" style="left:914px;top:380px">
+      <div class="tile"><img src="data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjg4LjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1oYW5kLWNvaW5zIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9IiMzZDQ2NjAiCiAgc3Ryb2tlLXdpZHRoPSIxLjciCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMTEgMTVoMmEyIDIgMCAxIDAgMC00aC0zYy0uNiAwLTEuMS4yLTEuNC42TDMgMTciIC8+CiAgPHBhdGggZD0ibTcgMjEgMS42LTEuNGMuMy0uNC44LS42IDEuNC0uNmg0YzEuMSAwIDIuMS0uNCAyLjgtMS4ybDQuNi00LjRhMiAyIDAgMCAwLTIuNzUtMi45MWwtNC4yIDMuOSIgLz4KICA8cGF0aCBkPSJtMiAxNiA2IDYiIC8+CiAgPGNpcmNsZSBjeD0iMTYiIGN5PSI5IiByPSIyLjkiIC8+CiAgPGNpcmNsZSBjeD0iNiIgY3k9IjUiIHI9IjMiIC8+Cjwvc3ZnPgo=" alt=""></div>
+      <div class="name"><span>Pemberi Dana</span></div><div class="role"><span>lender institusi</span></div>
     </div>
 
   </div>

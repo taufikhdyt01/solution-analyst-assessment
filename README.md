@@ -19,6 +19,7 @@ Diagram dibuat dengan [draw.io](https://www.drawio.com/) dan disimpan sebagai `.
 
 | Aspek | Keputusan |
 |-------|-----------|
+| Model bisnis | P2P lending (LPBBTI, POJK 10/2022): dana dari lender institusi lewat rekening escrow bank mitra |
 | Mobile | Flutter (Android & iOS dari satu codebase) |
 | Backend | Go, **modular monolith** (Auth, User & KYC, Loan, Scoring, Notification) |
 | Data | PostgreSQL, Redis, object storage S3-compatible untuk foto & KTP |

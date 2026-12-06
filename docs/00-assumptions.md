@@ -24,8 +24,8 @@ Soal hanya memberi user story tingkat tinggi. Dokumen ini mencatat tafsiran yang
 
 Scoring engine adalah modul rule-based yang parameternya bisa diubah tanpa deploy ulang.
 
-1. **Hard rule** (gagal satu → langsung `REJECTED`): KYC belum `VERIFIED`, usia di luar 21–60 tahun, NIK masuk blacklist, cicilan per bulan > 30% penghasilan.
-2. **Skor** 0–100 dari penghasilan, pekerjaan, riwayat pinjaman di aplikasi, dan (opsional) data biro kredit / SLIK OJK.
+1. **Hard rule** (gagal satu → langsung `REJECTED`): KYC belum `VERIFIED`, usia di luar 21–60 tahun, NIK masuk blacklist, cicilan per bulan > 30% penghasilan, ada tunggakan > 90 hari atau sudah meminjam di 3 platform lain menurut **Fintech Data Center (FDC)** asosiasi.
+2. **Skor** 0–100 dari penghasilan, pekerjaan, riwayat pinjaman di aplikasi, dan skor dari **biro kredit swasta (LPIP)**.
 3. **Keputusan**: skor ≥ 70 → `APPROVED`; 50–69 → `MANUAL_REVIEW`; < 50 → `REJECTED`.
 
 ## 0.4 Rumus Cicilan (Bunga Flat)
@@ -47,8 +47,23 @@ Dicatat supaya batasnya jelas, bukan berarti tidak penting:
 - Denda keterlambatan dan penagihan (collection).
 - Desain UI visual (warna, tipografi). Dokumen ini fokus pada alur dan perilaku.
 - Web back-office hanya digambarkan di level arsitektur dan API manual review.
+- Sisi pemberi dana (lender): portal/API lender, pencocokan pendanaan yang lebih kompleks, dan distribusi imbal hasil. Desain ini hanya memodelkan bahwa setiap pinjaman didanai satu lender institusi (lihat 0.7).
 
 ## 0.6 Kepatuhan (Konteks Indonesia)
 
-- **OJK (POJK 10/2022, LPBBTI)**: batas manfaat ekonomi (bunga + biaya) mengikuti ketentuan OJK yang berlaku, sehingga suku bunga dibuat sebagai parameter.
+- **OJK (POJK 10/2022, LPBBTI)**: PT. XYZ adalah penyelenggara layanan pendanaan bersama berbasis teknologi (P2P lending). Batas manfaat ekonomi (bunga + biaya) mengikuti surat edaran OJK yang berlaku, sehingga suku bunga dibuat sebagai parameter. Seluruh dana pinjaman dan pembayaran melewati **rekening escrow** dan **virtual account** di bank mitra, bukan rekening operasional PT. XYZ.
+- **Pelaporan Pusdafil**: data pinjaman dilaporkan ke Pusat Data Fintech Lending (Pusdafil) OJK oleh job harian di worker.
+- **Informasi kredit**: cek pinjaman di platform lain lewat Fintech Data Center (FDC) asosiasi, dan skor kredit lewat biro kredit swasta (LPIP).
 - **UU PDP No. 27/2022**: data pribadi (NIK, foto KTP, selfie) dienkripsi, akses dibatasi per peran, ada persetujuan (consent) eksplisit saat registrasi, dan setiap akses tercatat di audit log.
+
+## 0.7 Model Bisnis: P2P Lending
+
+```
+Pemberi dana (lender institusi) ──dana──▶ Rekening escrow (bank mitra) ──pencairan──▶ Rekening peminjam
+Peminjam ──cicilan via virtual account──▶ Rekening escrow ──pokok + imbal hasil──▶ Pemberi dana
+                                                      └──biaya layanan──▶ PT. XYZ
+```
+
+- PT. XYZ mempertemukan peminjam dengan pemberi dana dan tidak meminjamkan dari neraca sendiri.
+- Setelah pengajuan `APPROVED`, worker mencocokkan pinjaman dengan **satu lender institusi** yang kuotanya masih tersedia (`loans.lender_id`, `funded_at`), lalu meminta pencairan dari escrow. Pinjaman yang belum mendapat pendanaan tetap `APPROVED` dan masuk antrean pendanaan.
+- Ada dua dokumen yang disetujui peminjam di L03: **Perjanjian Pinjam Meminjam** (dengan pemberi dana) dan **Perjanjian Layanan** (dengan PT. XYZ). Versinya tercatat di `loans.agreement_version`.

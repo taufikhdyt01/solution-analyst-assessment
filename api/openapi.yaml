@@ -859,7 +859,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token back-office dengan klaim `role` (`ANALYST` / `ADMIN`).
+      description: Access token back-office dari IdP perusahaan (OIDC, SSO + MFA) dengan klaim `role` (`ANALYST` / `ADMIN`). Endpoint /admin hanya dapat diakses dari jaringan internal / VPN.
 
   parameters:
     LoanId:

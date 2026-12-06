@@ -9,7 +9,7 @@
 |-------|--------|
 | Base URL | `https://api.xyz.co.id/v1` (versi di path; versi baru hanya untuk perubahan yang tidak kompatibel) |
 | Format | JSON UTF-8, nama field `snake_case` |
-| Autentikasi | `Authorization: Bearer <access_token>` (JWT, 15 menit). Endpoint back-office memakai token terpisah dengan klaim `role`. |
+| Autentikasi | `Authorization: Bearer <access_token>` (JWT, 15 menit). Endpoint back-office hanya bisa diakses dari jaringan internal/VPN dan memakai token dari IdP perusahaan (OIDC, SSO + MFA) dengan klaim `role`. |
 | Header wajib dari app | `X-Device-Id`, `X-App-Version`, `Accept-Language` (`id` / `en`) |
 | Uang | String desimal (`"12000000.00"`), tidak pernah float |
 | Waktu | ISO-8601 UTC (`2026-12-05T08:30:00Z`); tanggal tanpa jam `YYYY-MM-DD` |
@@ -192,6 +192,7 @@ State machine lengkap ada di [0.2 Lifecycle Pinjaman](00-assumptions.md#02-lifec
 | `MANUAL_REVIEW` → `APPROVED` / `REJECTED` | Analis | `POST /admin/loans/{id}/decision` |
 | `SUBMITTED` / `MANUAL_REVIEW` → `CANCELLED` | User | `POST /loans/{id}/cancel` |
 | `APPROVED` → `CANCELLED` | Admin (operasional) | `POST /admin/loans/{id}/cancel`, hanya jika pencairan gagal |
+| `APPROVED` (pendanaan) | Worker | event `LoanApproved`: cocokkan lender institusi (`lender_id`, `funded_at`), lalu minta pencairan dari escrow |
 | `APPROVED` → `DISBURSED` | Payment gateway | `POST /webhooks/payment-gateway` (`DISBURSEMENT`, `SUCCESS`) → jadwal cicilan dibuat. `FAILED` → retry 3x, lalu ditangani operasional (status tetap `APPROVED`) |
 | `DISBURSED` → `PAID_OFF` | Payment gateway | webhook `REPAYMENT` untuk cicilan terakhir |
 
@@ -205,10 +206,11 @@ Setiap transisi menulis `loan_status_histories` dan event ke `outbox_events` dal
 | `KycSubmitted` | User & KYC | Worker e-KYC | Verifikasi ke e-KYC provider |
 | `KycVerified`, `KycRejected` | User & KYC | Notification | Push + email status KYC |
 | `LoanSubmitted` | Loan | Scoring | Cek biro kredit, hitung skor, putuskan |
-| `LoanApproved` | Loan | Notification, Loan (worker pencairan) | Email + SMS/WA + push; minta pencairan ke payment gateway |
+| `LoanApproved` | Loan | Notification, Loan (worker pendanaan) | Email + SMS + push; cocokkan lender, lalu minta pencairan dari escrow |
 | `LoanRejected` | Loan | Notification | Email + push dengan alasan |
 | `LoanManualReview` | Loan | Notification | Push "sedang ditinjau" |
 | `InstallmentDueSoon` | Scheduler harian | Notification | Pengingat H-3 jatuh tempo |
+| `PusdafilDailyReport` | Scheduler harian | Worker pelaporan | Kirim data pinjaman & pembayaran ke Pusdafil OJK |
 
 Konsumen bersifat idempoten (menyimpan `event_id` yang sudah diproses), karena RabbitMQ menjamin *at-least-once delivery*.
 

@@ -14,7 +14,7 @@ Setiap tabel dimiliki oleh satu modul backend (lihat [1.3 Modul Backend](01-arch
 |-------|-------|
 | Auth | `users`, `devices`, `refresh_tokens`, `consents` |
 | User & KYC | `user_profiles`, `kyc_documents`, `kyc_verifications`, `bank_accounts` |
-| Loan | `loan_products`, `loans`, `loan_status_histories`, `installments`, `payments` |
+| Loan | `loan_products`, `lenders`, `loans`, `loan_status_histories`, `installments`, `payments` |
 | Scoring | `credit_assessments` |
 | Notification | `notifications` |
 | Admin & pendukung | `admin_users`, `audit_logs`, `outbox_events` |
@@ -31,6 +31,7 @@ Kode OTP dan counter rate limit tidak disimpan di PostgreSQL, melainkan di Redis
 | `users` → `bank_accounts` | 1 : N | Rekening tujuan pencairan. |
 | `users` → `loans` | 1 : N | Riwayat pinjaman. **Maksimal 1 pinjaman aktif** (lihat 3.4). |
 | `loan_products` → `loans` | 1 : N | Parameter produk (limit, tenor, bunga). |
+| `lenders` → `loans` | 1 : N (opsional) | Pemberi dana tiap pinjaman; kosong sampai pendanaan dicocokkan. |
 | `loans` → `credit_assessments` | 1 : 1 | Hasil scoring per pengajuan. |
 | `loans` → `installments` | 1 : N | Jadwal cicilan, dibuat saat dana cair (`DISBURSED`) sehingga jatuh tempo pertama dihitung dari tanggal pencairan sebenarnya. |
 | `installments` → `payments` | 1 : N | Satu cicilan bisa dibayar lebih dari sekali (bayar sebagian). |
@@ -66,7 +67,8 @@ Tipe data lengkap tiap kolom ada di diagram dan file DBML. Tabel di bawah menjel
 | Tabel | Fungsi | Kolom penting |
 |-------|--------|---------------|
 | `loan_products` | Parameter produk pinjaman. | `min_amount` 1.000.000, `max_amount` 12.000.000, `amount_step` 100.000, tenor 1–12 bulan, `monthly_interest_rate`. Mengubah aturan bisnis cukup dengan mengubah data, tanpa deploy. |
-| `loans` | Pengajuan & pinjaman. | `loan_number` untuk ditampilkan ke user; `monthly_interest_rate` adalah **snapshot** saat pengajuan, supaya perubahan bunga produk tidak mengubah pinjaman yang sudah berjalan; `monthly_installment` dan `total_repayment` dihitung saat pengajuan; `idempotency_key` mencegah pengajuan ganda saat user menekan tombol dua kali atau koneksi retry; `agreement_version` mencatat versi perjanjian pinjaman yang disetujui; `disbursement_ref` (unik) menyimpan referensi pencairan dari payment gateway. |
+| `lenders` | Pemberi dana (P2P lending). | Fokus desain ini lender institusi (`lender_type = INSTITUTION`); `funding_quota` berkurang setiap pinjaman didanai. |
+| `loans` | Pengajuan & pinjaman. | `loan_number` untuk ditampilkan ke user; `monthly_interest_rate` adalah **snapshot** saat pengajuan, supaya perubahan bunga produk tidak mengubah pinjaman yang sudah berjalan; `monthly_installment` dan `total_repayment` dihitung saat pengajuan; `idempotency_key` mencegah pengajuan ganda saat user menekan tombol dua kali atau koneksi retry; `agreement_version` mencatat versi perjanjian pinjaman yang disetujui; `disbursement_ref` (unik) menyimpan referensi pencairan dari payment gateway; `lender_id` + `funded_at` diisi saat pendanaan dicocokkan setelah `APPROVED`. |
 | `loan_status_histories` | Jejak perubahan status. | `from_status` → `to_status`, siapa pelakunya (`actor_type` + `actor_id`), dan alasannya. |
 | `installments` | Jadwal cicilan bulanan. | `installment_no` 1..tenor; `due_date`; `amount_due` = pokok + bunga; `amount_paid` bertambah setiap pembayaran; status `UNPAID` → `PAID`, atau `OVERDUE` oleh job harian jika lewat jatuh tempo. |
 | `payments` | Pembayaran dari payment gateway. | `gateway_ref` unik supaya callback gateway yang terkirim dua kali tidak tercatat ganda. |

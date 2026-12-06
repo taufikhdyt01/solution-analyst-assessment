@@ -19,10 +19,10 @@ Gambaran sistem dari luar: siapa yang memakai dan sistem eksternal apa saja yang
 | Container | Tanggung jawab |
 |-----------|----------------|
 | **Mobile App** | UI peminjam, validasi input di sisi client, secure storage untuk token, prompt biometrik, upload foto langsung ke object storage. |
-| **Back-office Web** | Antrean manual review, verifikasi KYC manual, melihat detail peminjam. Akses dibatasi per peran (RBAC). |
-| **WAF + Load Balancer** | TLS termination, proteksi OWASP (SQLi, XSS), rate limiting per IP, membagi beban ke instance API. |
+| **Back-office Web** | Antrean manual review, verifikasi KYC manual, melihat detail peminjam, membatalkan pinjaman yang gagal dicairkan. **Tidak diekspos ke internet**: hanya bisa diakses lewat VPN / jaringan kantor, login dengan SSO perusahaan (OIDC) + MFA, dan dibatasi per peran (RBAC). |
+| **WAF + Load Balancer** | Pintu masuk publik untuk mobile app dan webhook payment gateway: TLS termination, proteksi OWASP (SQLi, XSS), rate limiting per IP, membagi beban ke instance API. |
 | **API Server** | Semua endpoint REST. Stateless, jadi bisa di-scale horizontal. Menjalankan logika sinkron: validasi, simpan data, cek aturan satu pinjaman aktif. |
-| **Worker** | Pekerjaan yang lambat atau bergantung pada pihak ketiga: scoring, panggilan e-KYC & biro kredit, kirim email/SMS/push, job harian (pengingat jatuh tempo). Ada retry dengan exponential backoff dan dead-letter queue. |
+| **Worker** | Pekerjaan yang lambat atau bergantung pada pihak ketiga: scoring, panggilan e-KYC, FDC & biro kredit, pencocokan pendanaan ke lender, permintaan pencairan dari escrow, kirim email/SMS/push, job harian (pengingat jatuh tempo, pelaporan Pusdafil). Ada retry dengan exponential backoff dan dead-letter queue. |
 | **PostgreSQL** | Sumber data utama (users, loans, installments, dst.). Read replica untuk query dashboard dan laporan. |
 | **Redis** | Data berumur pendek: kode OTP (TTL 5 menit), counter rate limit & percobaan login, denylist token yang di-logout. |
 | **Object Storage** | Foto selfie dan KTP. Bucket private; client hanya mendapat presigned URL berumur 5 menit. |
@@ -79,6 +79,7 @@ Kode dikelompokkan per fitur (`auth`, `registration`, `dashboard`, `loan`, `prof
 | Data pribadi | Enkripsi at-rest di DB dan object storage. Kolom NIK dienkripsi di level aplikasi (AES-256-GCM) dan disimpan juga sebagai hash (HMAC) untuk cek keunikan. NIK ditampilkan termasking di semua UI. |
 | File KTP & selfie | Bucket private; upload & download hanya via presigned URL 5 menit; validasi tipe file dan ukuran di server. |
 | Otorisasi | Peminjam hanya bisa mengakses datanya sendiri (cek kepemilikan di setiap query). Back-office memakai RBAC (`ANALYST`, `ADMIN`) dan setiap akses ke data pribadi dicatat di audit log. |
+| Back-office | Hanya dari jaringan internal / VPN; token diterbitkan IdP perusahaan (OIDC) setelah SSO + MFA; sesi berakhir otomatis setelah 15 menit tidak aktif. |
 | API | Rate limit per user & per IP, header `Idempotency-Key` untuk pengajuan pinjaman, validasi input di semua endpoint. |
 | Mobile | Deteksi root/jailbreak, blokir screenshot di layar sensitif (KTP, data diri), obfuscation build release. Mengacu ke OWASP MASVS. |
 
