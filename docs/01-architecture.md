@@ -4,7 +4,9 @@
 
 Gambaran sistem dari luar: siapa yang memakai dan sistem eksternal apa saja yang terlibat.
 
-![System context diagram](diagrams/01-system-context.drawio.svg)
+![System context diagram](diagrams/01-system-context.png)
+
+*Source: [`01-system-context.html`](diagrams/01-system-context.html) (stack-diagram).*
 
 ## 1.2 Container Diagram
 
