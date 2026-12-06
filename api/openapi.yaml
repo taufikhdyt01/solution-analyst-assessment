@@ -346,8 +346,8 @@ paths:
                     items:
                       type: object
                       properties:
-                        code: { type: string, example: '014' }
-                        name: { type: string, example: BCA }
+                        code: { type: string, example: '008' }
+                        name: { type: string, example: Mandiri }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /me/bank-accounts:
@@ -998,14 +998,14 @@ components:
       type: object
       required: [bank_code, account_number]
       properties:
-        bank_code: { type: string, example: '014' }
+        bank_code: { type: string, example: '008' }
         account_number: { type: string, pattern: '^[0-9]{6,20}$', example: '1234567890' }
     BankAccount:
       type: object
       properties:
         id: { type: string, format: uuid }
         bank_code: { type: string }
-        bank_name: { type: string, example: BCA }
+        bank_name: { type: string, example: Mandiri }
         account_number_masked: { type: string, example: '******7890' }
         account_holder_name: { type: string, example: BUDI SANTOSO }
         is_verified: { type: boolean }
