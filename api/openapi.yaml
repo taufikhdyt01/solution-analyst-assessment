@@ -1,0 +1,1195 @@
+openapi: 3.0.3
+info:
+  title: PT. XYZ Loan App API
+  version: 1.0.0
+  description: |
+    REST API untuk aplikasi mobile pinjaman online PT. XYZ dan back-office-nya.
+
+    - Semua endpoint memakai HTTPS dan JSON (UTF-8).
+    - Nominal uang dikirim sebagai **string desimal** (contoh `"12000000.00"`) agar tidak ada error pembulatan di client.
+    - Waktu dalam ISO-8601 UTC (contoh `2026-12-05T08:30:00Z`); tanggal tanpa jam sebagai `YYYY-MM-DD`.
+    - Error mengikuti format `Error` (berbasis RFC 7807) dengan `code` yang stabil untuk ditangani app.
+    - Kode layar (S01, L03, dst.) merujuk ke docs/02-screen-flow.md.
+servers:
+  - url: https://api.xyz.co.id/v1
+    description: Production
+  - url: https://api-staging.xyz.co.id/v1
+    description: Staging
+
+tags:
+  - name: Auth
+    description: Registrasi akun, OTP, login, token, password
+  - name: Profile & KYC
+    description: Data diri, dokumen KYC, perangkat, rekening bank
+  - name: Loan
+    description: Kelayakan, simulasi, pengajuan, detail, cicilan
+  - name: Notification
+    description: Inbox notifikasi
+  - name: Admin
+    description: Back-office (manual review pinjaman & KYC)
+  - name: Webhook
+    description: Callback dari pihak ketiga
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ------------------------------------------------------------------ Auth
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Buat akun baru (R01)
+      description: Membuat akun dengan status belum terverifikasi lalu mengirim OTP ke email dan nomor HP.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Akun dibuat, OTP terkirim ke dua channel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterResponse' }
+        '409':
+          description: Email atau nomor HP sudah terdaftar (`EMAIL_TAKEN`, `PHONE_TAKEN`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/otp/send:
+    post:
+      tags: [Auth]
+      summary: Kirim ulang OTP (R02, S05)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpSendRequest' }
+      responses:
+        '204': { description: OTP dikirim ulang. }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Verifikasi OTP email atau nomor HP (R02)
+      description: |
+        Setelah kedua channel terverifikasi, response berisi token sesi sehingga user bisa
+        melanjutkan pengisian data diri (R03) tanpa login ulang.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtpVerifyRequest' }
+      responses:
+        '200':
+          description: OTP valid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpVerifyResponse' }
+        '400':
+          description: OTP salah atau kedaluwarsa (`OTP_INVALID`, `OTP_EXPIRED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login dengan email/nomor HP dan password (S03)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Login berhasil.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401':
+          description: Kredensial salah (`INVALID_CREDENTIALS`). Pesan sengaja tidak membedakan akun tidak ada vs password salah.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '423':
+          description: Akun terkunci sementara setelah 5x gagal (`ACCOUNT_LOCKED`); `locked_until` ada di `details`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/token/refresh:
+    post:
+      tags: [Auth]
+      summary: Tukar refresh token dengan pasangan token baru (S01, S04)
+      description: |
+        Dipakai saat access token kedaluwarsa dan saat login biometric (refresh token dibuka dari
+        Keystore/Keychain setelah verifikasi biometric di perangkat). Refresh token dirotasi:
+        token lama langsung tidak berlaku. Jika token yang sudah dirotasi dipakai lagi, seluruh
+        token perangkat itu dicabut (indikasi pencurian).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: Token baru.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401':
+          description: Refresh token tidak valid, kedaluwarsa, dicabut, atau bukan milik perangkat ini (`SESSION_EXPIRED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout dari perangkat ini (T03)
+      description: Mencabut refresh token perangkat dan memasukkan access token ke denylist sampai kedaluwarsa.
+      responses:
+        '204': { description: Logout berhasil. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/password/forgot:
+    post:
+      tags: [Auth]
+      summary: Minta OTP reset password (S05)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier]
+              properties:
+                identifier: { type: string, description: Email atau nomor HP, example: '+6281234567890' }
+      responses:
+        '202': { description: 'Jika akun ada, OTP dikirim. Response sama untuk akun yang tidak ada (mencegah enumerasi akun).' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/password/reset:
+    post:
+      tags: [Auth]
+      summary: Set password baru dengan OTP (S05)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, otp_code, new_password]
+              properties:
+                identifier: { type: string }
+                otp_code: { type: string, pattern: '^[0-9]{6}$' }
+                new_password: { type: string, format: password, minLength: 8, maxLength: 64 }
+      responses:
+        '204': { description: Password diganti; semua refresh token user dicabut. }
+        '400':
+          description: OTP salah atau kedaluwarsa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ------------------------------------------------------------------ Profile & KYC
+  /me:
+    get:
+      tags: [Profile & KYC]
+      summary: Data akun & status (T03, S01)
+      description: Juga dipakai app untuk menentukan langkah registrasi yang belum selesai (`onboarding_step`).
+      responses:
+        '200':
+          description: Data akun.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/profile:
+    put:
+      tags: [Profile & KYC]
+      summary: Simpan data diri (R03)
+      description: Bisa dipanggil berulang selama KYC belum `VERIFIED` (draft / perbaikan setelah ditolak).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileRequest' }
+      responses:
+        '200':
+          description: Data diri tersimpan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: NIK sudah dipakai akun lain (`NIK_TAKEN`) atau KYC sudah `VERIFIED` sehingga data terkunci (`PROFILE_LOCKED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /me/kyc/documents/upload-url:
+    post:
+      tags: [Profile & KYC]
+      summary: Minta presigned URL untuk upload foto KTP / selfie (R04, R05)
+      description: |
+        App meng-upload file langsung ke object storage memakai URL ini (HTTP PUT), tanpa melewati API server.
+        URL berlaku 5 menit dan hanya menerima `content_type` serta ukuran yang diminta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UploadUrlRequest' }
+      responses:
+        '201':
+          description: URL upload dibuat.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadUrlResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /me/kyc:
+    get:
+      tags: [Profile & KYC]
+      summary: Status KYC terakhir (H01, M01, T03)
+      responses:
+        '200':
+          description: Status KYC.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KycStatusResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/kyc/submit:
+    post:
+      tags: [Profile & KYC]
+      summary: Kirim data & dokumen untuk diverifikasi (R06)
+      description: |
+        Server memastikan data diri lengkap dan kedua file benar-benar ada di storage, lalu membuat
+        `kyc_verifications` berstatus `PENDING`. Verifikasi e-KYC berjalan asynchronous di worker;
+        hasilnya dikirim lewat push notification.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KycSubmitRequest' }
+      responses:
+        '202':
+          description: KYC diterima dan sedang diproses.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KycStatusResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: KYC sudah `PENDING` atau `VERIFIED` (`KYC_ALREADY_SUBMITTED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Data diri belum lengkap atau file tidak ditemukan di storage (`PROFILE_INCOMPLETE`, `DOCUMENT_NOT_FOUND`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /me/devices/current:
+    put:
+      tags: [Profile & KYC]
+      summary: Daftarkan / perbarui perangkat ini (R08, T03)
+      description: Menyimpan push token dan status biometric perangkat. Perangkat diidentifikasi dari header `X-Device-Id`.
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceRequest' }
+      responses:
+        '200':
+          description: Perangkat tersimpan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Device' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /banks:
+    get:
+      tags: [Profile & KYC]
+      summary: Daftar bank tujuan pencairan (L02)
+      responses:
+        '200':
+          description: Daftar bank.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string, example: '014' }
+                        name: { type: string, example: BCA }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/bank-accounts:
+    get:
+      tags: [Profile & KYC]
+      summary: Daftar rekening milik user (L01, T03)
+      responses:
+        '200':
+          description: Daftar rekening.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/BankAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Profile & KYC]
+      summary: Tambah rekening (L02)
+      description: Server melakukan inquiry ke bank; nama pemilik rekening harus cocok dengan nama di KTP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankAccountRequest' }
+      responses:
+        '201':
+          description: Rekening tersimpan dan terverifikasi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankAccount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422':
+          description: Rekening tidak ditemukan atau nama pemilik tidak cocok (`BANK_ACCOUNT_INVALID`, `ACCOUNT_NAME_MISMATCH`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  # ------------------------------------------------------------------ Loan
+  /dashboard:
+    get:
+      tags: [Loan]
+      summary: Ringkasan untuk Beranda (H01)
+      description: Satu panggilan berisi semua data Beranda agar layar utama cepat tampil.
+      responses:
+        '200':
+          description: Ringkasan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /loans/eligibility:
+    get:
+      tags: [Loan]
+      summary: Cek apakah user boleh mengajukan pinjaman (H01 → M01 / M02 / L01)
+      description: Mengembalikan alasan pertama yang memblokir (jika ada) beserta batas produk yang berlaku.
+      responses:
+        '200':
+          description: Hasil cek kelayakan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Eligibility' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /loans/simulate:
+    post:
+      tags: [Loan]
+      summary: Simulasi cicilan (L01)
+      description: Perhitungan murni tanpa menyimpan data. App boleh menghitung lokal untuk slider, lalu memanggil ini sebelum ke L03 agar angka sama persis dengan server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoanSimulationRequest' }
+      responses:
+        '200':
+          description: Hasil simulasi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoanSimulation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /loans:
+    get:
+      tags: [Loan]
+      summary: Riwayat pinjaman (T01)
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Daftar pinjaman, terbaru di atas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/LoanSummary' }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Loan]
+      summary: Ajukan pinjaman (L03)
+      description: |
+        Validasi berurutan (lihat flowchart di docs/04-api-design.md):
+        KYC `VERIFIED` → nominal & tenor sesuai produk → rekening milik user dan terverifikasi →
+        tidak ada pinjaman aktif → tidak dalam masa jeda 30 hari setelah ditolak.
+        Pinjaman disimpan berstatus `SUBMITTED`, lalu scoring berjalan asynchronous.
+        Header `Idempotency-Key` wajib; request ulang dengan key yang sama mengembalikan response pertama.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoanApplicationRequest' }
+      responses:
+        '202':
+          description: Pengajuan diterima dan sedang diproses.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: KYC belum terverifikasi (`KYC_NOT_VERIFIED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: |
+            Masih ada pinjaman aktif (`ACTIVE_LOAN_EXISTS`), masih dalam masa jeda setelah ditolak
+            (`REAPPLY_COOLDOWN`, `details.reapply_at`), atau `Idempotency-Key` dipakai dengan body berbeda (`IDEMPOTENCY_CONFLICT`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Nominal/tenor di luar batas atau rekening tidak valid (`AMOUNT_OUT_OF_RANGE`, `INVALID_TENOR`, `BANK_ACCOUNT_INVALID`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /loans/{loanId}:
+    get:
+      tags: [Loan]
+      summary: Detail pinjaman (L04, L05, L06, L07)
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      responses:
+        '200':
+          description: Detail pinjaman.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /loans/{loanId}/installments:
+    get:
+      tags: [Loan]
+      summary: Jadwal cicilan (L07)
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      responses:
+        '200':
+          description: Jadwal cicilan berurutan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Installment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /loans/{loanId}/cancel:
+    post:
+      tags: [Loan]
+      summary: Batalkan pengajuan yang belum diputuskan (L04)
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      responses:
+        '200':
+          description: Pengajuan dibatalkan (`CANCELLED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Status sudah bukan `SUBMITTED` / `MANUAL_REVIEW` (`LOAN_NOT_CANCELLABLE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  # ------------------------------------------------------------------ Notification
+  /notifications:
+    get:
+      tags: [Notification]
+      summary: Inbox notifikasi (T02)
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Daftar notifikasi push, terbaru di atas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+                  unread_count: { type: integer, example: 2 }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /notifications/{notificationId}/read:
+    post:
+      tags: [Notification]
+      summary: Tandai notifikasi sudah dibaca (T02)
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Ditandai sudah dibaca. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ Admin
+  /admin/loans:
+    get:
+      tags: [Admin]
+      summary: Antrean pengajuan (back-office)
+      security:
+        - adminBearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/LoanStatus' }
+          example: MANUAL_REVIEW
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Daftar pengajuan, terlama di atas (FIFO).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminLoanSummary' }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/loans/{loanId}:
+    get:
+      tags: [Admin]
+      summary: Detail pengajuan untuk direview
+      description: Berisi data peminjam, hasil scoring, dan URL dokumen KYC berumur pendek. Setiap akses dicatat di audit log.
+      security:
+        - adminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      responses:
+        '200':
+          description: Detail pengajuan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLoanDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/loans/{loanId}/decision:
+    post:
+      tags: [Admin]
+      summary: Putuskan pengajuan berstatus MANUAL_REVIEW
+      security:
+        - adminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecisionRequest' }
+      responses:
+        '200':
+          description: Keputusan tersimpan; notifikasi dikirim ke peminjam.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pengajuan sudah diputuskan oleh analis lain atau dibatalkan (`LOAN_ALREADY_DECIDED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /admin/kyc/{verificationId}/decision:
+    post:
+      tags: [Admin]
+      summary: Putuskan verifikasi KYC manual
+      security:
+        - adminBearerAuth: []
+      parameters:
+        - name: verificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DecisionRequest' }
+      responses:
+        '200':
+          description: Keputusan tersimpan; notifikasi dikirim ke user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KycStatusResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Verifikasi sudah diputuskan (`KYC_ALREADY_DECIDED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  # ------------------------------------------------------------------ Webhook
+  /webhooks/payment-gateway:
+    post:
+      tags: [Webhook]
+      summary: Callback pencairan dan pembayaran cicilan dari payment gateway
+      description: |
+        Diverifikasi dengan signature HMAC di header `X-Signature`. Idempoten berdasarkan `gateway_ref`:
+        callback yang sama dikirim ulang tidak mengubah data dua kali.
+      security: []
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentWebhook' }
+      responses:
+        '200': { description: Diterima (juga untuk callback duplikat). }
+        '401': { description: Signature tidak valid. }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token peminjam, berlaku 15 menit.
+    adminBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token back-office dengan klaim `role` (`ANALYST` / `ADMIN`).
+
+  parameters:
+    LoanId:
+      name: loanId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID yang dibuat app sekali per pengajuan dan dipakai ulang saat retry.
+      schema: { type: string, maxLength: 64 }
+    DeviceId:
+      name: X-Device-Id
+      in: header
+      required: true
+      schema: { type: string, maxLength: 64 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+      description: Nilai `next_cursor` dari halaman sebelumnya.
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+
+  responses:
+    Unauthorized:
+      description: Access token tidak ada / tidak valid / kedaluwarsa (`UNAUTHORIZED`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Peran tidak punya akses (`FORBIDDEN`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Data tidak ditemukan atau bukan milik user (`NOT_FOUND`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Input tidak valid (`VALIDATION_ERROR`); detail per field di `errors`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Terlalu banyak permintaan (`RATE_LIMITED`); lihat header `Retry-After`.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+          description: Detik sampai boleh mencoba lagi.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    # -------------------------------------------------- common
+    Money:
+      type: string
+      pattern: '^[0-9]+\.[0-9]{2}$'
+      description: Nominal Rupiah sebagai string desimal.
+      example: '12000000.00'
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: ACTIVE_LOAN_EXISTS }
+        message: { type: string, example: Kamu masih punya pinjaman yang belum lunas. }
+        details:
+          type: object
+          additionalProperties: true
+          example: { loan_id: 7d0c8a52-0d1e-7c3a-9a51-2b1f0e3a4c11 }
+        errors:
+          type: array
+          description: Hanya untuk `VALIDATION_ERROR`.
+          items:
+            type: object
+            properties:
+              field: { type: string, example: amount }
+              message: { type: string, example: Nominal maksimal Rp12.000.000 }
+        trace_id: { type: string, example: 4bf92f3577b34da6 }
+
+    # -------------------------------------------------- enums
+    KycStatus:
+      type: string
+      enum: [NOT_SUBMITTED, PENDING, VERIFIED, REJECTED]
+    LoanStatus:
+      type: string
+      enum: [SUBMITTED, MANUAL_REVIEW, APPROVED, REJECTED, CANCELLED, DISBURSED, PAID_OFF]
+    InstallmentStatus:
+      type: string
+      enum: [UNPAID, PAID, OVERDUE]
+
+    # -------------------------------------------------- auth
+    RegisterRequest:
+      type: object
+      required: [full_name, email, phone_number, password, consents]
+      properties:
+        full_name: { type: string, minLength: 3, maxLength: 100, example: Budi Santoso }
+        email: { type: string, format: email, maxLength: 254, example: budi@example.com }
+        phone_number: { type: string, pattern: '^\+628[0-9]{8,12}$', example: '+6281234567890' }
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 64
+          description: Minimal 8 karakter, kombinasi huruf dan angka.
+        consents:
+          type: array
+          minItems: 2
+          description: Wajib berisi `TERMS` dan `PRIVACY`.
+          items:
+            type: object
+            required: [type, version]
+            properties:
+              type: { type: string, enum: [TERMS, PRIVACY, DATA_PROCESSING] }
+              version: { type: string, example: '2026-11' }
+    RegisterResponse:
+      type: object
+      properties:
+        registration_token:
+          type: string
+          description: Token sementara (30 menit) untuk memverifikasi OTP akun ini.
+        otp_expires_in: { type: integer, example: 300 }
+    OtpSendRequest:
+      type: object
+      required: [channel]
+      properties:
+        channel: { type: string, enum: [EMAIL, SMS] }
+        registration_token: { type: string, description: Untuk OTP registrasi. }
+        identifier: { type: string, description: Untuk OTP lupa password. }
+    OtpVerifyRequest:
+      type: object
+      required: [registration_token, channel, code]
+      properties:
+        registration_token: { type: string }
+        channel: { type: string, enum: [EMAIL, SMS] }
+        code: { type: string, pattern: '^[0-9]{6}$', example: '482913' }
+    OtpVerifyResponse:
+      type: object
+      properties:
+        email_verified: { type: boolean }
+        phone_verified: { type: boolean }
+        tokens:
+          allOf:
+            - $ref: '#/components/schemas/TokenResponse'
+          nullable: true
+          description: Terisi setelah kedua channel terverifikasi.
+    LoginRequest:
+      type: object
+      required: [identifier, password, device]
+      properties:
+        identifier: { type: string, description: Email atau nomor HP, example: budi@example.com }
+        password: { type: string, format: password }
+        device: { $ref: '#/components/schemas/DeviceInfo' }
+    DeviceInfo:
+      type: object
+      required: [device_id, platform]
+      properties:
+        device_id: { type: string, maxLength: 64, example: 9f1c2e7a-5b3d-4e0a-8c11-0f2d3a4b5c6d }
+        platform: { type: string, enum: [ANDROID, IOS] }
+        device_model: { type: string, example: Samsung SM-A546E }
+        app_version: { type: string, example: 1.0.0 }
+    RefreshRequest:
+      type: object
+      required: [refresh_token, device_id]
+      properties:
+        refresh_token: { type: string }
+        device_id: { type: string }
+    TokenResponse:
+      type: object
+      required: [access_token, refresh_token, expires_in]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, description: Umur access token dalam detik, example: 900 }
+
+    # -------------------------------------------------- profile & kyc
+    Me:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        email: { type: string }
+        phone_number: { type: string }
+        kyc_status: { $ref: '#/components/schemas/KycStatus' }
+        onboarding_step:
+          type: string
+          enum: [VERIFY_OTP, PROFILE, KTP, SELFIE, REVIEW, DONE]
+          description: Langkah registrasi berikutnya; `DONE` jika KYC sudah dikirim.
+        biometric_enabled: { type: boolean, description: Untuk perangkat yang sedang dipakai. }
+    ProfileRequest:
+      type: object
+      required: [nik, birth_place, birth_date, gender, address, occupation, monthly_income]
+      properties:
+        nik: { type: string, pattern: '^[0-9]{16}$', example: '3174012501900001' }
+        birth_place: { type: string, maxLength: 50, example: Jakarta }
+        birth_date: { type: string, format: date, example: '1990-01-25' }
+        gender: { type: string, enum: [L, P] }
+        address: { type: string, maxLength: 255 }
+        occupation: { type: string, maxLength: 50, example: Karyawan Swasta }
+        monthly_income: { $ref: '#/components/schemas/Money' }
+    Profile:
+      type: object
+      properties:
+        nik_masked: { type: string, example: '3174**********01' }
+        birth_place: { type: string }
+        birth_date: { type: string, format: date }
+        gender: { type: string, enum: [L, P] }
+        address: { type: string }
+        occupation: { type: string }
+        monthly_income: { $ref: '#/components/schemas/Money' }
+    UploadUrlRequest:
+      type: object
+      required: [document_type, content_type, size_bytes]
+      properties:
+        document_type: { type: string, enum: [KTP, SELFIE] }
+        content_type: { type: string, enum: [image/jpeg, image/png] }
+        size_bytes: { type: integer, minimum: 1, maximum: 5242880 }
+    UploadUrlResponse:
+      type: object
+      properties:
+        upload_url: { type: string, format: uri }
+        object_key: { type: string, example: kyc/7d0c8a52/ktp-1733387400.jpg }
+        expires_at: { type: string, format: date-time }
+        required_headers:
+          type: object
+          additionalProperties: { type: string }
+          example: { Content-Type: image/jpeg }
+    KycSubmitRequest:
+      type: object
+      required: [ktp_object_key, selfie_object_key]
+      properties:
+        ktp_object_key: { type: string }
+        selfie_object_key: { type: string }
+    KycStatusResponse:
+      type: object
+      properties:
+        status: { $ref: '#/components/schemas/KycStatus' }
+        submitted_at: { type: string, format: date-time, nullable: true }
+        decided_at: { type: string, format: date-time, nullable: true }
+        rejection_reason: { type: string, nullable: true, example: 'Foto KTP buram, silakan ulangi.' }
+        documents_to_resubmit:
+          type: array
+          items: { type: string, enum: [PROFILE, KTP, SELFIE] }
+    DeviceRequest:
+      type: object
+      properties:
+        push_token: { type: string }
+        biometric_enabled: { type: boolean }
+    Device:
+      type: object
+      properties:
+        device_id: { type: string }
+        platform: { type: string, enum: [ANDROID, IOS] }
+        biometric_enabled: { type: boolean }
+    BankAccountRequest:
+      type: object
+      required: [bank_code, account_number]
+      properties:
+        bank_code: { type: string, example: '014' }
+        account_number: { type: string, pattern: '^[0-9]{6,20}$', example: '1234567890' }
+    BankAccount:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        bank_code: { type: string }
+        bank_name: { type: string, example: BCA }
+        account_number_masked: { type: string, example: '******7890' }
+        account_holder_name: { type: string, example: BUDI SANTOSO }
+        is_verified: { type: boolean }
+
+    # -------------------------------------------------- loan
+    Dashboard:
+      type: object
+      properties:
+        kyc_status: { $ref: '#/components/schemas/KycStatus' }
+        active_loan:
+          allOf:
+            - $ref: '#/components/schemas/LoanSummary'
+          nullable: true
+        outstanding_amount: { $ref: '#/components/schemas/Money' }
+        next_installment:
+          allOf:
+            - $ref: '#/components/schemas/Installment'
+          nullable: true
+        can_apply: { type: boolean }
+        unread_notifications: { type: integer }
+    Eligibility:
+      type: object
+      properties:
+        eligible: { type: boolean }
+        reason:
+          type: string
+          nullable: true
+          enum: [KYC_NOT_VERIFIED, ACTIVE_LOAN_EXISTS, REAPPLY_COOLDOWN, null]
+        reapply_at: { type: string, format: date, nullable: true }
+        active_loan_id: { type: string, format: uuid, nullable: true }
+        product: { $ref: '#/components/schemas/LoanProduct' }
+    LoanProduct:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        min_amount: { $ref: '#/components/schemas/Money' }
+        max_amount: { $ref: '#/components/schemas/Money' }
+        amount_step: { $ref: '#/components/schemas/Money' }
+        min_tenor_months: { type: integer, example: 1 }
+        max_tenor_months: { type: integer, example: 12 }
+        monthly_interest_rate: { type: string, example: '0.0150' }
+    LoanSimulationRequest:
+      type: object
+      required: [amount, tenor_months]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        tenor_months: { type: integer, minimum: 1, maximum: 12, example: 12 }
+    LoanSimulation:
+      type: object
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        tenor_months: { type: integer, example: 12 }
+        monthly_interest_rate: { type: string, example: '0.0150' }
+        monthly_installment: { $ref: '#/components/schemas/Money' }
+        total_interest: { $ref: '#/components/schemas/Money' }
+        total_repayment: { $ref: '#/components/schemas/Money' }
+        schedule:
+          type: array
+          items:
+            type: object
+            properties:
+              installment_no: { type: integer }
+              due_date: { type: string, format: date }
+              amount_due: { $ref: '#/components/schemas/Money' }
+      example:
+        amount: '12000000.00'
+        tenor_months: 12
+        monthly_interest_rate: '0.0150'
+        monthly_installment: '1180000.00'
+        total_interest: '2160000.00'
+        total_repayment: '14160000.00'
+        schedule:
+          - { installment_no: 1, due_date: '2027-01-05', amount_due: '1180000.00' }
+    LoanApplicationRequest:
+      type: object
+      required: [amount, tenor_months, purpose, bank_account_id, agreement_version]
+      properties:
+        amount: { $ref: '#/components/schemas/Money' }
+        tenor_months: { type: integer, minimum: 1, maximum: 12 }
+        purpose:
+          type: string
+          enum: [EDUCATION, HEALTH, WORKING_CAPITAL, HOME_RENOVATION, ELECTRONICS, OTHER]
+        bank_account_id: { type: string, format: uuid }
+        agreement_version: { type: string, description: Versi perjanjian pinjaman yang disetujui di L03, example: '2026-11' }
+    LoanSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        loan_number: { type: string, example: LN-20261205-0001 }
+        amount: { $ref: '#/components/schemas/Money' }
+        tenor_months: { type: integer }
+        status: { $ref: '#/components/schemas/LoanStatus' }
+        submitted_at: { type: string, format: date-time }
+    Loan:
+      allOf:
+        - $ref: '#/components/schemas/LoanSummary'
+        - type: object
+          properties:
+            purpose: { type: string }
+            monthly_interest_rate: { type: string, example: '0.0150' }
+            monthly_installment: { $ref: '#/components/schemas/Money' }
+            total_repayment: { $ref: '#/components/schemas/Money' }
+            outstanding_amount: { $ref: '#/components/schemas/Money' }
+            bank_account: { $ref: '#/components/schemas/BankAccount' }
+            rejection_reason: { type: string, nullable: true }
+            reapply_at: { type: string, format: date, nullable: true, description: Diisi jika `REJECTED`. }
+            decided_at: { type: string, format: date-time, nullable: true }
+            disbursed_at: { type: string, format: date-time, nullable: true }
+            paid_off_at: { type: string, format: date-time, nullable: true }
+            estimated_decision_at: { type: string, format: date-time, nullable: true, description: Diisi saat `SUBMITTED` / `MANUAL_REVIEW`. }
+    Installment:
+      type: object
+      properties:
+        installment_no: { type: integer, example: 1 }
+        due_date: { type: string, format: date, example: '2027-01-05' }
+        principal_amount: { $ref: '#/components/schemas/Money' }
+        interest_amount: { $ref: '#/components/schemas/Money' }
+        amount_due: { $ref: '#/components/schemas/Money' }
+        amount_paid: { $ref: '#/components/schemas/Money' }
+        status: { $ref: '#/components/schemas/InstallmentStatus' }
+        paid_at: { type: string, format: date-time, nullable: true }
+
+    # -------------------------------------------------- notification
+    Notification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, example: Pinjaman disetujui }
+        body: { type: string, example: Pinjaman Rp12.000.000 kamu disetujui dan sedang dicairkan. }
+        deep_link: { type: string, example: 'xyzloan://loans/7d0c8a52-0d1e-7c3a-9a51-2b1f0e3a4c11' }
+        read: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    # -------------------------------------------------- admin
+    AdminLoanSummary:
+      allOf:
+        - $ref: '#/components/schemas/LoanSummary'
+        - type: object
+          properties:
+            borrower_name: { type: string }
+            score: { type: integer, example: 62 }
+            waiting_since: { type: string, format: date-time }
+    AdminLoanDetail:
+      allOf:
+        - $ref: '#/components/schemas/Loan'
+        - type: object
+          properties:
+            borrower:
+              type: object
+              properties:
+                full_name: { type: string }
+                nik_masked: { type: string }
+                age: { type: integer }
+                occupation: { type: string }
+                monthly_income: { $ref: '#/components/schemas/Money' }
+                ktp_url: { type: string, format: uri, description: 'Presigned URL, berlaku 5 menit.' }
+                selfie_url: { type: string, format: uri }
+            assessment:
+              type: object
+              properties:
+                score: { type: integer }
+                decision: { type: string, enum: [APPROVED, REJECTED, MANUAL_REVIEW] }
+                rule_results:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      rule: { type: string, example: INSTALLMENT_TO_INCOME }
+                      passed: { type: boolean }
+                      value: { type: string, example: '0.24' }
+    DecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVE, REJECT] }
+        reason: { type: string, maxLength: 255, description: Wajib jika `REJECT`; ditampilkan ke user. }
+        notes: { type: string, maxLength: 1000, description: 'Catatan internal, tidak ditampilkan ke user.' }
+
+    # -------------------------------------------------- webhook
+    PaymentWebhook:
+      type: object
+      required: [event, gateway_ref, status]
+      properties:
+        event: { type: string, enum: [DISBURSEMENT, REPAYMENT] }
+        gateway_ref: { type: string }
+        loan_number: { type: string }
+        installment_no: { type: integer, nullable: true }
+        amount: { $ref: '#/components/schemas/Money' }
+        status: { type: string, enum: [SUCCESS, FAILED] }
+        occurred_at: { type: string, format: date-time }
