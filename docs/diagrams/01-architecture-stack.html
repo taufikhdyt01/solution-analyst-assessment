@@ -82,7 +82,7 @@ h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(22px, 
 
 .scroller { overflow-x: auto; border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); }
 /* CANVAS SIZE: set width/height here AND on svg.edges AND its viewBox — keep the three in sync */
-.canvas { position: relative; width: 1340px; height: 580px; background: var(--color-paper);
+.canvas { position: relative; width: 1340px; height: 600px; background: var(--color-paper);
   background-image:
     linear-gradient(var(--color-rule) 1px, transparent 1px),
     linear-gradient(90deg, var(--color-rule) 1px, transparent 1px);
@@ -145,7 +145,7 @@ h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(22px, 
 .node .name span, .node .role span { background: var(--color-veil); backdrop-filter: blur(1.5px);
   padding: 0 var(--space-xs); border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
-svg.edges { position:absolute; inset:0; width:1340px; height:580px; pointer-events:none; }
+svg.edges { position:absolute; inset:0; width:1340px; height:600px; pointer-events:none; }
 .e  { stroke: var(--color-accent); stroke-width:1.6; fill:none; }   /* primary flow */
 .n  { stroke: var(--color-neutral); stroke-width:1.4; fill:none; }  /* internal */
 path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
@@ -194,7 +194,7 @@ path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
     </div>
 
     <!-- EDGES ============================================================= -->
-    <svg class="edges" viewBox="0 0 1340 580" aria-hidden="true">
+    <svg class="edges" viewBox="0 0 1340 600" aria-hidden="true">
       <defs>
         <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
           <path d="M0 0 L10 5 L0 10 z" fill="context-stroke"/>
@@ -230,6 +230,10 @@ path.aws { stroke: var(--color-ink); stroke-width:1.6; fill:none; }
       <!-- KTP / selfie uploaded straight to object storage -->
       <path class="n dash" d="M262 156 V170 H308 V540 H880 V456" marker-end="url(#ar)"/>
       <text class="el" x="600" y="532" text-anchor="middle">upload KTP &amp; selfie (presigned URL)</text>
+
+      <!-- payment gateway callbacks come back through WAF to the API server -->
+      <path class="n" d="M1090 496 V572 H410 V246" marker-end="url(#ar)"/>
+      <text class="el" x="780" y="564" text-anchor="middle">webhook pembayaran</text>
     </svg>
 
     <!-- NODES ============================================================= -->
