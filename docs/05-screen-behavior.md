@@ -4,7 +4,7 @@ Spesifikasi perilaku setiap layar pada [Screen Flow](02-screen-flow.md): kompone
 
 ## 5.1 Wireframe Layar Kunci
 
-Wireframe low-fidelity untuk enam layar inti. Warna dan tipografi final mengikuti design system terpisah.
+Wireframe low-fidelity untuk sembilan tampilan inti, termasuk variasi Beranda tanpa pinjaman dan kedua hasil pengajuan (L05 / L06). Warna dan tipografi final mengikuti design system terpisah.
 
 ![Wireframe layar kunci](diagrams/05-wireframes.drawio.svg)
 
