@@ -267,8 +267,8 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 ### L06 Pinjaman Ditolak
 
 - Ilustrasi netral (bukan merah mencolok), judul "Pengajuan belum dapat disetujui".
-- Alasan singkat dari server (`rejection_reason`), misalnya "Cicilan melebihi batas kemampuan bayar".
-- Info "Kamu bisa mengajukan lagi mulai {reapply_at}" (BR-18) dan tips umum (nominal lebih kecil atau tenor lebih panjang).
+- Alasan singkat dari server (`rejection_reason`), misalnya "Masih ada pinjaman aktif di 3 platform lain (data FDC)".
+- Info "Kamu bisa mengajukan lagi mulai {reapply_at}" (BR-18) dan tips sesuai alasan penolakan (misalnya melunasi sebagian pinjaman di platform lain, atau nominal lebih kecil / tenor lebih panjang).
 - Tombol **Kembali ke Beranda** → H01.
 
 ### L07 Detail Pinjaman & Jadwal Cicilan
