@@ -21,7 +21,7 @@ Kode layar dipakai juga di [API Design](04-api-design.md) dan [Screen Behavior](
 | R06 | Review & Kirim | Ringkasan data dan foto sebelum dikirim. | US-01 |
 | R07 | Registrasi Berhasil | Konfirmasi bahwa data terkirim dan KYC sedang diverifikasi. | US-01 |
 | R08 | Aktivasi Biometric | Tawaran mengaktifkan login biometric (hanya jika perangkat mendukung). | US-02 |
-| H01 | Beranda | Sisa hutang, tagihan bulan ini, status KYC / pengajuan, tombol **Ajukan Pinjaman**. | US-03 |
+| H01 | Beranda | Sisa utang, tagihan bulan ini, status KYC / pengajuan, tombol **Ajukan Pinjaman**. | US-03 |
 | M01 | Info Status KYC | Dialog saat KYC belum `VERIFIED`: sedang diproses, atau ditolak + tombol perbaiki data. | US-01, US-04 |
 | M02 | Info Belum Bisa Mengajukan | Dialog saat masih ada pinjaman berjalan / dalam proses, atau masih dalam masa jeda setelah ditolak. | US-07 |
 | L01 | Ajukan Pinjaman | Slider nominal & pilihan tenor dengan simulasi cicilan langsung, tujuan pinjaman, rekening tujuan. | US-04 |
@@ -30,7 +30,7 @@ Kode layar dipakai juga di [API Design](04-api-design.md) dan [Screen Behavior](
 | L04 | Pengajuan Diproses | Status pengajuan (`SUBMITTED` / `MANUAL_REVIEW`) dengan estimasi waktu. | US-05 |
 | L05 | Pinjaman Disetujui | Hasil disetujui, jadwal pencairan, info notifikasi email & SMS sudah dikirim. | US-05, US-06 |
 | L06 | Pinjaman Ditolak | Hasil ditolak beserta alasan singkat dan tanggal paling cepat boleh mengajukan lagi (BR-18). | US-05 |
-| L07 | Detail Pinjaman | Detail pinjaman, status, sisa hutang, dan jadwal cicilan per bulan. | US-03 |
+| L07 | Detail Pinjaman | Detail pinjaman, status, sisa utang, dan jadwal cicilan per bulan. | US-03 |
 | T01 | Riwayat Pinjaman | Daftar semua pinjaman (aktif & selesai). | US-03 |
 | T02 | Notifikasi | Inbox notifikasi; tap untuk membuka layar terkait. | US-06 |
 | T03 | Profil & Pengaturan | Data diri (NIK termasking), status KYC, rekening, toggle biometric, ubah password, logout. | US-02 |
@@ -42,7 +42,7 @@ Kode layar dipakai juga di [API Design](04-api-design.md) dan [Screen Behavior](
 `S01 → S02 → R01 → R02 → R03 → R04 → R05 → R06 → R07 → R08 → H01`
 
 1. Di **R01**, akun dibuat setelah email dan nomor HP lolos cek unik.
-2. **R02** wajib selesai sebelum lanjut. Jika app ditutup di tengah, login berikutnya langsung diarahkan ke langkah registrasi yang belum selesai.
+2. **R02** wajib selesai sebelum lanjut. Jika app ditutup di tengah, login berikutnya langsung diarahkan ke langkah registrasi yang belum selesai: akun yang belum verifikasi OTP mendapat `OTP_VERIFICATION_REQUIRED` beserta `registration_token` baru dan dibawa ke R02; akun yang sudah verifikasi diarahkan sesuai `onboarding_step` dari `GET /me`.
 3. **R03–R05** disimpan per langkah (draft) di server, sehingga user bisa melanjutkan tanpa mengulang.
 4. Setelah **R06** dikirim, status KYC = `PENDING`. User sudah bisa masuk Beranda, tapi tombol Ajukan Pinjaman akan menampilkan **M01** sampai KYC `VERIFIED`.
 

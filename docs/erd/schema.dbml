@@ -183,6 +183,7 @@ Table kyc_verifications {
   provider_ref varchar(100)
   reviewed_by uuid [ref: >? admin_users.id, note: 'diisi jika diverifikasi manual']
   rejection_reason varchar(255)
+  documents_to_resubmit "varchar(10)[]" [note: 'PROFILE / KTP / SELFIE yang harus diulang jika REJECTED']
   submitted_at timestamptz [not null, default: `now()`]
   decided_at timestamptz
 }
@@ -227,9 +228,11 @@ Table loans {
   monthly_installment numeric(15,2) [not null]
   total_repayment numeric(15,2) [not null]
   purpose varchar(50) [not null]
+  agreement_version varchar(20) [not null, note: 'versi perjanjian pinjaman yang disetujui di L03']
   status loan_status [not null, default: 'SUBMITTED']
   rejection_reason varchar(255)
   idempotency_key varchar(64) [not null]
+  disbursement_ref varchar(100) [unique, note: 'gateway_ref pencairan; menjaga webhook pencairan tetap idempoten']
   submitted_at timestamptz [not null, default: `now()`]
   decided_at timestamptz
   disbursed_at timestamptz
@@ -308,11 +311,15 @@ Table notifications {
   loan_id uuid [ref: >? loans.id]
   channel notification_channel [not null]
   template_code varchar(50) [not null, note: 'contoh LOAN_APPROVED']
+  title varchar(100) [note: 'judul di inbox (T02); diisi untuk channel PUSH']
+  body varchar(500) [note: 'isi di inbox (T02); diisi untuk channel PUSH']
+  deep_link varchar(255) [note: 'contoh xyzloan://loans/{id}']
   recipient varchar(254) [not null, note: 'email / nomor HP / push token saat dikirim']
   status notification_status [not null, default: 'PENDING']
   attempt_count smallint [not null, default: 0]
   provider_ref varchar(100)
   sent_at timestamptz
+  read_at timestamptz [note: 'null = belum dibaca di inbox']
   created_at timestamptz [not null, default: `now()`]
 }
 

@@ -121,6 +121,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: |
+            Password benar tetapi email/nomor HP belum terverifikasi (`OTP_VERIFICATION_REQUIRED`).
+            `details.registration_token` berisi token baru dan OTP dikirim ulang, sehingga app bisa melanjutkan di R02.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '423':
           description: Akun terkunci sementara setelah 5x gagal (`ACCOUNT_LOCKED`); `locked_until` ada di `details`.
           content:
@@ -225,7 +232,7 @@ paths:
     put:
       tags: [Profile & KYC]
       summary: Simpan data diri (R03)
-      description: Bisa dipanggil berulang selama KYC belum `VERIFIED` (draft / perbaikan setelah ditolak).
+      description: Bisa dipanggil berulang selama KYC `NOT_SUBMITTED` (draft) atau `REJECTED` (perbaikan). Terkunci saat `PENDING` dan `VERIFIED`.
       requestBody:
         required: true
         content:
@@ -239,7 +246,7 @@ paths:
               schema: { $ref: '#/components/schemas/Profile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409':
-          description: NIK sudah dipakai akun lain (`NIK_TAKEN`) atau KYC sudah `VERIFIED` sehingga data terkunci (`PROFILE_LOCKED`).
+          description: NIK sudah dipakai akun lain (`NIK_TAKEN`) atau KYC sedang/sudah diverifikasi sehingga data terkunci (`PROFILE_LOCKED`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -439,6 +446,10 @@ paths:
       tags: [Loan]
       summary: Riwayat pinjaman (T01)
       parameters:
+        - name: status
+          in: query
+          description: '`ACTIVE` = SUBMITTED, MANUAL_REVIEW, APPROVED, DISBURSED; `CLOSED` = PAID_OFF, REJECTED, CANCELLED. Kosong = semua.'
+          schema: { type: string, enum: [ACTIVE, CLOSED] }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
@@ -700,8 +711,10 @@ paths:
       tags: [Webhook]
       summary: Callback pencairan dan pembayaran cicilan dari payment gateway
       description: |
-        Diverifikasi dengan signature HMAC di header `X-Signature`. Idempoten berdasarkan `gateway_ref`:
-        callback yang sama dikirim ulang tidak mengubah data dua kali.
+        Diverifikasi dengan signature HMAC di header `X-Signature`. Idempoten berdasarkan `gateway_ref`
+        (`loans.disbursement_ref` untuk pencairan, `payments.gateway_ref` untuk pembayaran): callback yang sama
+        dikirim ulang tidak mengubah data dua kali. Pencairan `FAILED` dicoba ulang hingga 3x oleh worker;
+        jika tetap gagal, status tetap `APPROVED` dan ditangani tim operasional.
       security: []
       parameters:
         - name: X-Signature
@@ -759,7 +772,7 @@ components:
 
   responses:
     Unauthorized:
-      description: Access token tidak ada / tidak valid / kedaluwarsa (`UNAUTHORIZED`).
+      description: Access token tidak ada / tidak valid / kedaluwarsa (`UNAUTHORIZED`). App mencoba `POST /auth/token/refresh` sekali; jika refresh ditolak (`SESSION_EXPIRED`), user diarahkan ke S03.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -843,8 +856,8 @@ components:
           description: Minimal 8 karakter, kombinasi huruf dan angka.
         consents:
           type: array
-          minItems: 2
-          description: Wajib berisi `TERMS` dan `PRIVACY`.
+          minItems: 3
+          description: Wajib berisi `TERMS`, `PRIVACY`, dan `DATA_PROCESSING` (persetujuan pemrosesan data untuk penilaian kredit).
           items:
             type: object
             required: [type, version]

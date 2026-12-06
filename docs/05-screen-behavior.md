@@ -67,7 +67,8 @@ Carousel 3 slide singkat (pinjaman hingga Rp12 juta, tenor sampai 12 bulan, pros
 | Belum punya akun? Daftar | Link | → R01 |
 
 **Perilaku**
-- Tap **Masuk** → `POST /auth/login`. Berhasil: simpan token di secure storage; jika akun belum selesai registrasi (`GET /me` → `onboarding_step ≠ DONE`) → lanjut ke langkah tersebut; jika perangkat mendukung biometric dan belum aktif → R08; selain itu → H01.
+- Tap **Masuk** → `POST /auth/login`. Berhasil: simpan token di secure storage; jika akun belum selesai registrasi (`GET /me` → `onboarding_step ≠ DONE`) → lanjut ke langkah tersebut; jika perangkat mendukung biometric, belum aktif, dan belum pernah ditawarkan → R08; selain itu → H01.
+- `OTP_VERIFICATION_REQUIRED` → simpan `registration_token` dari `details` → R02 (OTP sudah dikirim ulang).
 - `INVALID_CREDENTIALS` → pesan umum di atas form "Email/nomor HP atau password salah" (tidak menyebut mana yang salah), field password dikosongkan.
 - `ACCOUNT_LOCKED` → form dinonaktifkan dengan hitung mundur sampai `locked_until`, plus link Lupa Password.
 - `RATE_LIMITED` → pesan "Terlalu banyak percobaan, coba lagi dalam N detik".
@@ -127,7 +128,7 @@ Indikator langkah "Langkah N dari 6" tampil di R01–R06. Tombol back kembali ke
 | Penghasilan per bulan | Currency | Wajib, minimal Rp1.000.000 |
 | Lanjut | Primary button | `PUT /me/profile` → R04 |
 
-**Error**: `NIK_TAKEN` → pesan di field NIK + info kontak CS. `PROFILE_LOCKED` (KYC sudah terverifikasi) → kembali ke H01.
+**Error**: `NIK_TAKEN` → pesan di field NIK + info kontak CS. `PROFILE_LOCKED` (KYC sedang diverifikasi atau sudah terverifikasi) → kembali ke H01.
 
 ### R04 Foto KTP & R05 Foto Selfie
 
@@ -165,10 +166,10 @@ Ditawarkan sekali setelah registrasi/login pertama jika perangkat mendukung. **A
 |--------|----------------|-----|
 | Sapaan | Selalu | "Halo, {nama depan}" |
 | Banner status KYC | KYC `PENDING` / `REJECTED` | `PENDING`: "Data kamu sedang diverifikasi". `REJECTED`: alasan + tombol **Perbaiki Data** |
-| Kartu Sisa Hutang | Ada pinjaman `DISBURSED` | `outstanding_amount`, progress cicilan "ke-N dari M", nomor pinjaman → L07 |
+| Kartu Sisa Utang | Ada pinjaman `DISBURSED` | `outstanding_amount`, progress cicilan "ke-N dari M", nomor pinjaman → L07 |
 | Kartu Tagihan Bulan Ini | Ada cicilan belum lunas | Nominal, jatuh tempo, badge **H-3** (≤ 3 hari, kuning) atau **Terlambat** (merah, status `OVERDUE`); link "Lihat jadwal cicilan" → L07 |
 | Kartu Status Pengajuan | Pinjaman `SUBMITTED` / `MANUAL_REVIEW` / `APPROVED` | Status + estimasi → L04 / L05 |
-| Empty state | Tidak ada pinjaman sama sekali | Ilustrasi + "Butuh dana? Pinjam hingga Rp12.000.000 dengan tenor sampai 12 bulan" |
+| Empty state | Tidak ada pinjaman aktif | Ilustrasi + "Butuh dana? Pinjam hingga Rp12.000.000 dengan tenor sampai 12 bulan"; jika pernah meminjam, tampil juga link "Lihat riwayat pinjaman" → T01 |
 | Tombol Ajukan Pinjaman | Selalu | Lihat perilaku di bawah |
 | Bottom navigation | Selalu | Beranda · Pinjaman · Notifikasi (badge jumlah belum dibaca) · Profil |
 
@@ -217,7 +218,7 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 | Lanjut | Primary button | `POST /loans/simulate` (memastikan angka sama dengan server) → L03 |
 
 **Perilaku**
-- Jika cicilan melebihi `max_recommended_installment` dari eligibility (30% penghasilan), kartu simulasi menampilkan peringatan kuning "Cicilan melebihi 30% penghasilan; pengajuan berisiko ditolak. Coba nominal lebih kecil atau tenor lebih panjang." User tetap boleh lanjut (keputusan akhir di scoring).
+- Jika cicilan melebihi `max_recommended_installment` dari eligibility (30% penghasilan), kartu simulasi berubah merah dengan pesan "Cicilan melebihi 30% penghasilanmu. Kurangi nominal atau pilih tenor lebih panjang." dan tombol **Lanjut** dinonaktifkan. Aturan ini adalah hard rule scoring (0.3), sehingga pengajuan pasti ditolak dan user terkena masa jeda 30 hari (BR-18); memblokirnya di L01 mencegah hal itu.
 - Kembali dari L03 mempertahankan semua isian.
 
 ### L02 Tambah Rekening
@@ -257,7 +258,7 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 
 ### L05 Pinjaman Disetujui
 
-- Ilustrasi sukses, nominal disetujui, rekening tujuan, estimasi pencairan ("Dana dikirim dalam 1×24 jam hari kerja").
+- Ilustrasi sukses, nominal disetujui, rekening tujuan, estimasi pencairan ("Dana dikirim maksimal 1 hari kerja").
 - Info: "Konfirmasi juga sudah dikirim ke email dan nomor HP kamu."
 - Ringkasan cicilan pertama (nominal & jatuh tempo).
 - Tombol **Lihat Detail Pinjaman** → L07; **Kembali ke Beranda** → H01.
@@ -275,7 +276,7 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 | Bagian | Isi |
 |--------|-----|
 | Header | Nomor pinjaman, badge status, nominal pokok, tenor, bunga, tanggal pencairan |
-| Ringkasan | Sisa hutang, total sudah dibayar, progress "N dari M cicilan lunas" |
+| Ringkasan | Sisa utang, total sudah dibayar, progress "N dari M cicilan lunas" |
 | Jadwal cicilan | Daftar per bulan (`GET /loans/{id}/installments`): ke-N, jatuh tempo, nominal, status **Lunas** (hijau ✓) / **Belum bayar** / **Terlambat** (merah). Cicilan berikutnya disorot |
 | Rekening pencairan | Bank + nomor termasking |
 

@@ -58,7 +58,7 @@ Tipe data lengkap tiap kolom ada di diagram dan file DBML. Tabel di bawah menjel
 |-------|--------|---------------|
 | `user_profiles` | Data diri sesuai KTP. | `nik_encrypted` (AES-256-GCM) untuk ditampilkan/diverifikasi; `nik_hash` (HMAC-SHA256) unik untuk mencegah satu NIK dipakai dua akun tanpa perlu mendekripsi; `monthly_income` dipakai rule cicilan ≤ 30% penghasilan. |
 | `kyc_documents` | Metadata file KTP & selfie. | `object_key` = path di object storage (file tidak disimpan di DB); `mime_type`, `size_bytes` untuk validasi. |
-| `kyc_verifications` | Riwayat proses verifikasi identitas. | `method` `AUTO` (e-KYC provider) atau `MANUAL`; `face_match_score`; `reviewed_by` diisi jika manual; `rejection_reason` ditampilkan ke user. |
+| `kyc_verifications` | Riwayat proses verifikasi identitas. | `method` `AUTO` (e-KYC provider) atau `MANUAL`; `face_match_score`; `reviewed_by` diisi jika manual; `rejection_reason` ditampilkan ke user; `documents_to_resubmit` menentukan layar yang harus diulang (R03/R04/R05). |
 | `bank_accounts` | Rekening pencairan. | Nomor rekening dienkripsi; `account_number_last4` untuk tampilan termasking; `is_verified` setelah nama pemilik dicocokkan lewat inquiry bank. |
 
 ### Loan
@@ -66,7 +66,7 @@ Tipe data lengkap tiap kolom ada di diagram dan file DBML. Tabel di bawah menjel
 | Tabel | Fungsi | Kolom penting |
 |-------|--------|---------------|
 | `loan_products` | Parameter produk pinjaman. | `min_amount` 1.000.000, `max_amount` 12.000.000, `amount_step` 100.000, tenor 1–12 bulan, `monthly_interest_rate`. Mengubah aturan bisnis cukup dengan mengubah data, tanpa deploy. |
-| `loans` | Pengajuan & pinjaman. | `loan_number` untuk ditampilkan ke user; `monthly_interest_rate` adalah **snapshot** saat pengajuan, supaya perubahan bunga produk tidak mengubah pinjaman yang sudah berjalan; `monthly_installment` dan `total_repayment` dihitung saat pengajuan; `idempotency_key` mencegah pengajuan ganda saat user menekan tombol dua kali atau koneksi retry. |
+| `loans` | Pengajuan & pinjaman. | `loan_number` untuk ditampilkan ke user; `monthly_interest_rate` adalah **snapshot** saat pengajuan, supaya perubahan bunga produk tidak mengubah pinjaman yang sudah berjalan; `monthly_installment` dan `total_repayment` dihitung saat pengajuan; `idempotency_key` mencegah pengajuan ganda saat user menekan tombol dua kali atau koneksi retry; `agreement_version` mencatat versi perjanjian pinjaman yang disetujui; `disbursement_ref` (unik) menyimpan referensi pencairan dari payment gateway. |
 | `loan_status_histories` | Jejak perubahan status. | `from_status` → `to_status`, siapa pelakunya (`actor_type` + `actor_id`), dan alasannya. |
 | `installments` | Jadwal cicilan bulanan. | `installment_no` 1..tenor; `due_date`; `amount_due` = pokok + bunga; `amount_paid` bertambah setiap pembayaran; status `UNPAID` → `PAID`, atau `OVERDUE` oleh job harian jika lewat jatuh tempo. |
 | `payments` | Pembayaran dari payment gateway. | `gateway_ref` unik supaya callback gateway yang terkirim dua kali tidak tercatat ganda. |
@@ -76,7 +76,7 @@ Tipe data lengkap tiap kolom ada di diagram dan file DBML. Tabel di bawah menjel
 | Tabel | Fungsi | Kolom penting |
 |-------|--------|---------------|
 | `credit_assessments` | Hasil scoring per pengajuan. | `score` 0–100; `decision`; `rule_results` (JSONB) menyimpan hasil tiap rule supaya keputusan bisa dijelaskan ke user maupun auditor; `ruleset_version`. |
-| `notifications` | Log pengiriman notifikasi. | `channel`, `template_code`, `status`, `attempt_count` untuk retry; `recipient` disimpan apa adanya saat dikirim, karena email/HP user bisa berubah. |
+| `notifications` | Log pengiriman notifikasi sekaligus inbox (T02). | `channel`, `template_code`, `status`, `attempt_count` untuk retry; `recipient` disimpan apa adanya saat dikirim, karena email/HP user bisa berubah. Baris `PUSH` juga menyimpan `title`, `body`, `deep_link`, dan `read_at`, sehingga `GET /notifications` cukup membaca baris `PUSH`. |
 | `admin_users` | Akun back-office. | `role` `ANALYST` (review pinjaman & KYC) atau `ADMIN`. |
 | `audit_logs` | Catatan akses & aksi sensitif. | Contoh `action`: `VIEW_KTP`, `APPROVE_LOAN`. Append-only. |
 | `outbox_events` | Transactional outbox. | Ditulis dalam transaksi yang sama dengan perubahan data; worker mengirimnya ke RabbitMQ lalu mengisi `published_at`. |
@@ -103,10 +103,10 @@ ALTER TABLE installments
 
 ## 3.5 Query untuk Dashboard (US-03)
 
-Sisa hutang dan tagihan bulan berjalan tidak disimpan sebagai kolom, melainkan dihitung dari `installments`, supaya tidak ada data turunan yang bisa tidak sinkron.
+Sisa utang dan tagihan bulan berjalan tidak disimpan sebagai kolom, melainkan dihitung dari `installments`, supaya tidak ada data turunan yang bisa tidak sinkron.
 
 ```sql
--- Sisa hutang: total cicilan yang belum dibayar dari pinjaman aktif
+-- Sisa utang: total cicilan yang belum dibayar dari pinjaman aktif
 SELECT COALESCE(SUM(i.amount_due - i.amount_paid), 0) AS outstanding_amount
 FROM installments i
 JOIN loans l ON l.id = i.loan_id

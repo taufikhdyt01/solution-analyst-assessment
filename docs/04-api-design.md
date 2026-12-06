@@ -59,7 +59,7 @@ Untuk `422 VALIDATION_ERROR`, detail per field ada di `errors: [{ "field": "amou
 | POST | `/auth/otp/send` | R02, S05 | Kirim ulang OTP (maks. 1x / 60 detik) |
 | POST | `/auth/otp/verify` | R02 | Verifikasi OTP; token sesi diberikan setelah kedua channel valid |
 | POST | `/auth/login` | S03 | Login password |
-| POST | `/auth/token/refresh` | S01, S04 | Rotasi refresh token (juga dipakai untuk login biometric) |
+| POST | `/auth/token/refresh` | S04, semua layar | Rotasi refresh token: login biometric, dan otomatis saat access token kedaluwarsa |
 | POST | `/auth/logout` | T03 | Cabut token perangkat ini |
 | POST | `/auth/password/forgot` | S05 | Minta OTP reset password |
 | POST | `/auth/password/reset` | S05 | Set password baru, cabut semua sesi |
@@ -68,24 +68,24 @@ Untuk `422 VALIDATION_ERROR`, detail per field ada di `errors: [{ "field": "amou
 
 | Method | Path | Layar | Keterangan |
 |--------|------|-------|------------|
-| GET | `/me` | S01, T03 | Data akun + `onboarding_step` untuk melanjutkan registrasi |
+| GET | `/me` | S03, T03 | Data akun + `onboarding_step` untuk melanjutkan registrasi |
 | PUT | `/me/profile` | R03 | Simpan data diri (draft, boleh diulang sampai KYC `VERIFIED`) |
 | POST | `/me/kyc/documents/upload-url` | R04, R05 | Presigned URL upload KTP / selfie |
 | POST | `/me/kyc/submit` | R06 | Kirim KYC → `PENDING` (202) |
-| GET | `/me/kyc` | H01, M01 | Status KYC + alasan penolakan |
+| GET | `/me/kyc` | H01, M01, T03 | Status KYC + alasan penolakan |
 | PUT | `/me/devices/current` | R08, T03 | Push token & status biometric perangkat |
 | GET | `/banks` | L02 | Daftar bank |
-| GET / POST | `/me/bank-accounts` | L01, L02 | Daftar / tambah rekening (inquiry nama ke bank) |
+| GET / POST | `/me/bank-accounts` | L01, L02, T03 | Daftar / tambah rekening (inquiry nama ke bank) |
 
 ### Loan
 
 | Method | Path | Layar | Keterangan |
 |--------|------|-------|------------|
-| GET | `/dashboard` | H01 | Sisa hutang, tagihan berikutnya, status pinjaman & KYC dalam satu panggilan |
+| GET | `/dashboard` | H01 | Sisa utang, tagihan berikutnya, status pinjaman & KYC dalam satu panggilan |
 | GET | `/loans/eligibility` | H01 | Boleh mengajukan? Jika tidak, alasannya → M01 / M02 |
 | POST | `/loans/simulate` | L01 | Hitung cicilan & jadwal tanpa menyimpan |
 | POST | `/loans` | L03 | Ajukan pinjaman (202, scoring async) |
-| GET | `/loans` | T01 | Riwayat pinjaman |
+| GET | `/loans?status=ACTIVE\|CLOSED` | T01 | Riwayat pinjaman, filter tab Aktif / Selesai |
 | GET | `/loans/{loanId}` | L04–L07 | Detail & status pinjaman |
 | GET | `/loans/{loanId}/installments` | L07 | Jadwal cicilan |
 | POST | `/loans/{loanId}/cancel` | L04 | Batalkan pengajuan yang belum diputuskan |
@@ -108,10 +108,14 @@ Untuk `422 VALIDATION_ERROR`, detail per field ada di `errors: [{ "field": "amou
 |------|------|-------------------|
 | `EMAIL_TAKEN`, `PHONE_TAKEN` | 409 | Pesan di field terkait (R01) |
 | `OTP_INVALID`, `OTP_EXPIRED` | 400 | Pesan di bawah input OTP; tombol kirim ulang (R02) |
+| `UNAUTHORIZED` | 401 | Access token kedaluwarsa: app otomatis refresh token lalu mengulang request |
+| `OTP_VERIFICATION_REQUIRED` | 403 | Registrasi belum selesai: lanjut ke R02 memakai `details.registration_token` |
 | `INVALID_CREDENTIALS` | 401 | "Email/nomor HP atau password salah" (S03) |
 | `ACCOUNT_LOCKED` | 423 | Hitung mundur sampai `locked_until` (S03) |
 | `SESSION_EXPIRED` | 401 | Hapus token lokal → S03 |
 | `NIK_TAKEN` | 409 | "NIK sudah terdaftar di akun lain" (R03) |
+| `PROFILE_LOCKED` | 409 | Data diri terkunci karena KYC sedang/sudah diverifikasi → H01 |
+| `KYC_ALREADY_SUBMITTED` | 409 | KYC sudah dikirim → R07 / H01 |
 | `PROFILE_INCOMPLETE`, `DOCUMENT_NOT_FOUND` | 422 | Arahkan ke langkah yang belum lengkap (R06) |
 | `KYC_NOT_VERIFIED` | 403 | Dialog M01 |
 | `ACTIVE_LOAN_EXISTS` | 409 | Dialog M02 + tombol Lihat Pinjaman |
@@ -179,7 +183,7 @@ State machine lengkap ada di [0.2 Lifecycle Pinjaman](00-assumptions.md#02-lifec
 | `SUBMITTED` → `APPROVED` / `REJECTED` / `MANUAL_REVIEW` | Worker scoring | event `LoanSubmitted` |
 | `MANUAL_REVIEW` → `APPROVED` / `REJECTED` | Analis | `POST /admin/loans/{id}/decision` |
 | `SUBMITTED` / `MANUAL_REVIEW` → `CANCELLED` | User | `POST /loans/{id}/cancel` |
-| `APPROVED` → `DISBURSED` | Payment gateway | `POST /webhooks/payment-gateway` (`DISBURSEMENT`) |
+| `APPROVED` → `DISBURSED` | Payment gateway | `POST /webhooks/payment-gateway` (`DISBURSEMENT`, `SUCCESS`). `FAILED` → retry 3x, lalu ditangani operasional (status tetap `APPROVED`) |
 | `DISBURSED` → `PAID_OFF` | Payment gateway | webhook `REPAYMENT` untuk cicilan terakhir |
 
 Setiap transisi menulis `loan_status_histories` dan event ke `outbox_events` dalam transaksi yang sama.
