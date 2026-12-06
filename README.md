@@ -26,4 +26,4 @@ Diagram dibuat dengan [draw.io](https://www.drawio.com/) dan disimpan sebagai `.
 | Async | Message queue untuk scoring dan notifikasi |
 | Approval pinjaman | Auto-scoring oleh rule engine; kasus borderline masuk antrean manual review di back-office |
 | Login | Password, atau biometric sebagai pembuka refresh token yang disimpan di secure storage perangkat |
-| Notifikasi | Email + SMS/WhatsApp saat pinjaman disetujui |
+| Notifikasi | Email + SMS saat pinjaman disetujui (WhatsApp sebagai cadangan SMS), plus push notification |

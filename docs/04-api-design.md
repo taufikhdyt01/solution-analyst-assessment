@@ -164,7 +164,7 @@ Catatan penting:
 Catatan penting:
 - `POST /loans` hanya menyimpan pengajuan dan event dalam **satu transaksi** (transactional outbox), lalu menjawab `202`. Scoring, pemanggilan biro kredit, dan notifikasi berjalan di worker.
 - Jika RabbitMQ sedang down, event tetap aman di tabel `outbox_events` dan dikirim saat broker pulih.
-- Notifikasi approval dikirim ke **email dan SMS/WhatsApp** sesuai user story, ditambah push notification untuk membuka L05 langsung.
+- Notifikasi approval dikirim ke **email dan SMS** sesuai user story (WhatsApp sebagai cadangan jika SMS gagal), ditambah push notification untuk membuka L05 langsung. Isi pesan ada di [5.7 Template Notifikasi](05-screen-behavior.md#57-template-notifikasi).
 - Kegagalan kirim notifikasi di-retry (maks. 5x, exponential backoff) dan tidak membatalkan keputusan pinjaman.
 
 ### 4.4.4 Manual Review oleh Analis

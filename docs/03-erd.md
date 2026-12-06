@@ -37,7 +37,7 @@ Kode OTP dan counter rate limit tidak disimpan di PostgreSQL, melainkan di Redis
 | `installments` → `payments` | 1 : N | Satu cicilan bisa dibayar lebih dari sekali (bayar sebagian). |
 | `loans` → `loan_status_histories` | 1 : N | Jejak setiap perubahan status (audit). |
 | `users` → `devices` → `refresh_tokens` | 1 : N : N | Token terikat ke perangkat; logout satu perangkat tidak memengaruhi perangkat lain. |
-| `users` / `loans` → `notifications` | 1 : N | Riwayat pengiriman email, SMS/WA, dan push. `loan_id` opsional. |
+| `users` / `loans` → `notifications` | 1 : N | Riwayat pengiriman email, SMS, WhatsApp (cadangan SMS), dan push. `loan_id` opsional. |
 | `admin_users` → `kyc_verifications` | 1 : N (opsional) | Analis yang memverifikasi KYC secara manual. |
 
 ## 3.3 Data Dictionary

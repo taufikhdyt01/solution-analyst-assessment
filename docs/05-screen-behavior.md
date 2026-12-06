@@ -281,3 +281,66 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 | Rekening pencairan | Bank + nomor termasking |
 
 **Perilaku**: Data di-cache untuk offline. Tap cicilan belum lunas menampilkan instruksi pembayaran (di luar scope desain ini). Status `PAID_OFF` → banner "Pinjaman lunas, terima kasih!" dan tombol **Ajukan Pinjaman Lagi** → alur eligibility seperti H01.
+
+## 5.7 Template Notifikasi
+
+Template disimpan per `template_code` di modul Notification (dapat diubah tanpa deploy) dan diisi variabel dalam `{{...}}`. Semua pesan menyebut nomor pinjaman, tidak pernah memuat link login atau meminta OTP/password, dan memakai nama pengirim resmi.
+
+### LOAN_APPROVED — Email
+
+**Subjek:** `Pinjaman {{loan_number}} sebesar {{amount}} disetujui`
+
+```text
+Halo {{first_name}},
+
+Pengajuan pinjaman kamu telah DISETUJUI.
+
+  Nomor pinjaman      : {{loan_number}}
+  Nominal             : {{amount}}
+  Tenor               : {{tenor}} bulan
+  Cicilan per bulan   : {{monthly_installment}}
+  Rekening pencairan  : {{bank_name}} ******{{account_last4}}
+
+Dana dikirim ke rekening di atas maksimal 1 hari kerja. Jadwal cicilan final
+(termasuk tanggal jatuh tempo pertama) tersedia di aplikasi setelah dana cair.
+
+Lihat detail pinjaman: buka aplikasi XYZ > Pinjaman.
+
+Demi keamanan, XYZ tidak pernah meminta kode OTP, PIN, atau password.
+Butuh bantuan? Hubungi cs@xyz.co.id atau 1500-XYZ.
+
+PT. XYZ berizin dan diawasi oleh Otoritas Jasa Keuangan (OJK).
+```
+
+### LOAN_APPROVED — SMS (kanal utama)
+
+Maksimal 160 karakter GSM-7 agar terkirim sebagai 1 segmen. Contoh terisi (151 karakter):
+
+```text
+XYZ: Pinjaman LN-20261205-0001 Rp12.000.000 DISETUJUI. Dana cair maks 1 hari kerja ke rek Mandiri *7890. Cek aplikasi XYZ. Jangan beri OTP ke siapapun.
+```
+
+### LOAN_APPROVED — WhatsApp (cadangan bila SMS gagal)
+
+Template WhatsApp Business yang sudah disetujui Meta (kategori *utility*), variabel bernomor:
+
+```text
+Halo {{1}}, pinjaman {{2}} sebesar {{3}} telah DISETUJUI.
+Dana dikirim ke rekening {{4}} maksimal 1 hari kerja.
+Detail dan jadwal cicilan ada di aplikasi XYZ.
+XYZ tidak pernah meminta kode OTP atau password.
+```
+
+### LOAN_APPROVED — Push notification
+
+| Judul | Isi | Deep link |
+|-------|-----|-----------|
+| Pinjaman disetujui | Pinjaman {{amount}} kamu disetujui dan sedang dicairkan. | `xyzloan://loans/{{loan_id}}` → L05 |
+
+### LOAN_REJECTED — Email & push (BR-15)
+
+| Kanal | Isi |
+|-------|-----|
+| Email | Subjek `Hasil pengajuan pinjaman {{loan_number}}`. Isi: pengajuan belum dapat disetujui, alasan singkat (`rejection_reason`), tanggal paling cepat boleh mengajukan lagi (`reapply_at`, BR-18), dan tips (nominal lebih kecil / tenor lebih panjang). |
+| Push | "Pengajuan pinjaman belum disetujui. Lihat alasannya di aplikasi." → L06 |
+
