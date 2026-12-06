@@ -932,11 +932,14 @@ components:
       properties:
         nik: { type: string, pattern: '^[0-9]{16}$', example: '3174012501900001' }
         birth_place: { type: string, maxLength: 50, example: Jakarta }
-        birth_date: { type: string, format: date, example: '1990-01-25' }
+        birth_date: { type: string, format: date, example: '1990-01-25', description: 'Usia 21–60 tahun saat disimpan.' }
         gender: { type: string, enum: [L, P] }
-        address: { type: string, maxLength: 255 }
+        address: { type: string, minLength: 10, maxLength: 255 }
         occupation: { type: string, maxLength: 50, example: Karyawan Swasta }
-        monthly_income: { $ref: '#/components/schemas/Money' }
+        monthly_income:
+          allOf:
+            - $ref: '#/components/schemas/Money'
+          description: Minimal 1000000.00.
     Profile:
       type: object
       properties:
@@ -1033,6 +1036,10 @@ components:
           enum: [KYC_NOT_VERIFIED, ACTIVE_LOAN_EXISTS, REAPPLY_COOLDOWN, null]
         reapply_at: { type: string, format: date, nullable: true }
         active_loan_id: { type: string, format: uuid, nullable: true }
+        max_recommended_installment:
+          allOf:
+            - $ref: '#/components/schemas/Money'
+          description: 30% dari penghasilan bulanan; dipakai L01 untuk peringatan dini tanpa mengirim angka penghasilan ke app.
         product: { $ref: '#/components/schemas/LoanProduct' }
     LoanProduct:
       type: object

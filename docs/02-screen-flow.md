@@ -57,7 +57,7 @@ Kode layar dipakai juga di [API Design](04-api-design.md) dan [Screen Behavior](
 `H01 → [KYC VERIFIED] → [tidak ada pinjaman aktif] → L01 → L03 → L04 → L05 → L07`
 
 - Pengecekan KYC dan pinjaman aktif dilakukan lagi oleh server saat **L03** dikirim; pengecekan di **H01** hanya untuk UX.
-- **L04** menunggu hasil lewat push notification. Jika push tidak masuk (izin notifikasi ditolak), layar melakukan polling ringan setiap 10 detik selama layar terbuka, plus pull-to-refresh.
+- **L04** menunggu hasil lewat push notification. Jika push tidak masuk (izin notifikasi ditolak), layar melakukan polling ringan setiap 10 detik selama layar terbuka (maksimal 10 menit), plus pull-to-refresh.
 - Jika hasil `MANUAL_REVIEW`, **L04** menampilkan "Sedang ditinjau analis, maksimal 1×24 jam" dan user boleh menutup aplikasi.
 
 ### D. Pengajuan diblokir
