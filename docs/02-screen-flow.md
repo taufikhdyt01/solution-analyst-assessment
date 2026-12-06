@@ -10,8 +10,8 @@ Kode layar dipakai juga di [API Design](04-api-design.md) dan [Screen Behavior](
 |------|-------|--------|------------|
 | S01 | Splash | Cek integritas perangkat (root/jailbreak), versi app, dan sesi tersimpan. | — |
 | S02 | Welcome | Pilihan **Masuk** atau **Daftar** untuk user yang belum punya sesi. | — |
-| S03 | Login | Login dengan email/nomor HP + password; tombol biometric tampil jika aktif di perangkat ini. | US-02 |
-| S04 | Prompt Biometric | Dialog sidik jari / Face ID milik OS. | US-02 |
+| S03 | Login | Login dengan email/nomor HP + password; tombol biometrik tampil jika aktif di perangkat ini. | US-02 |
+| S04 | Prompt Biometrik | Dialog sidik jari / Face ID milik OS. | US-02 |
 | S05 | Lupa Password | Reset password via OTP ke email atau nomor HP. | US-02 |
 | R01 | Buat Akun | Nama lengkap, email, nomor HP, password, persetujuan S&K dan kebijakan privasi. | US-01 |
 | R02 | Verifikasi OTP | Verifikasi email dan nomor HP (dua OTP, satu per channel). | US-01 |
@@ -20,20 +20,20 @@ Kode layar dipakai juga di [API Design](04-api-design.md) dan [Screen Behavior](
 | R05 | Foto Selfie | Kamera depan dengan liveness check (kedip / gerak kepala). | US-01 |
 | R06 | Review & Kirim | Ringkasan data dan foto sebelum dikirim. | US-01 |
 | R07 | Registrasi Berhasil | Konfirmasi bahwa data terkirim dan KYC sedang diverifikasi. | US-01 |
-| R08 | Aktivasi Biometric | Tawaran mengaktifkan login biometric (hanya jika perangkat mendukung). | US-02 |
-| H01 | Beranda | Sisa utang, tagihan bulan ini, status KYC / pengajuan, tombol **Ajukan Pinjaman**. | US-03 |
+| R08 | Aktivasi Biometrik | Tawaran mengaktifkan login biometrik (hanya jika perangkat mendukung). | US-02 |
+| H01 | Beranda | Sisa utang, tagihan berikutnya, status KYC / pengajuan, tombol **Ajukan Pinjaman**. | US-03 |
 | M01 | Info Status KYC | Dialog saat KYC belum `VERIFIED`: sedang diproses, atau ditolak + tombol perbaiki data. | US-01, US-04 |
 | M02 | Info Belum Bisa Mengajukan | Dialog saat masih ada pinjaman berjalan / dalam proses, atau masih dalam masa jeda setelah ditolak. | US-07 |
 | L01 | Ajukan Pinjaman | Slider nominal & pilihan tenor dengan simulasi cicilan langsung, tujuan pinjaman, rekening tujuan. | US-04 |
 | L02 | Tambah Rekening | Bank, nomor rekening, nama pemilik (dicek ke bank). | US-04 |
-| L03 | Konfirmasi | Ringkasan pinjaman, rincian biaya, persetujuan perjanjian pinjaman, konfirmasi dengan biometric/password. | US-04 |
+| L03 | Konfirmasi | Ringkasan pinjaman, rincian biaya, persetujuan perjanjian pinjaman, konfirmasi dengan biometrik/password. | US-04 |
 | L04 | Pengajuan Diproses | Status pengajuan (`SUBMITTED` / `MANUAL_REVIEW`) dengan estimasi waktu. | US-05 |
 | L05 | Pinjaman Disetujui | Hasil disetujui, jadwal pencairan, info notifikasi email & SMS sudah dikirim. | US-05, US-06 |
 | L06 | Pinjaman Ditolak | Hasil ditolak beserta alasan singkat dan tanggal paling cepat boleh mengajukan lagi (BR-18). | US-05 |
 | L07 | Detail Pinjaman | Detail pinjaman, status, sisa utang, dan jadwal cicilan per bulan. | US-03 |
 | T01 | Riwayat Pinjaman | Daftar semua pinjaman (aktif & selesai). | US-03 |
 | T02 | Notifikasi | Inbox notifikasi; tap untuk membuka layar terkait. | US-06 |
-| T03 | Profil & Pengaturan | Data diri (NIK termasking), status KYC, rekening, toggle biometric, ubah password, logout. | US-02 |
+| T03 | Profil & Pengaturan | Data diri (NIK termasking), status KYC, rekening, toggle biometrik, ubah password, logout. | US-02 |
 
 ## 2.2 Alur Utama
 
@@ -48,8 +48,8 @@ Kode layar dipakai juga di [API Design](04-api-design.md) dan [Screen Behavior](
 
 ### B. Pengguna lama: membuka aplikasi
 
-- Ada refresh token **dan** biometric aktif → **S04**. Berhasil → **H01**; gagal 3x atau batal → **S03**.
-- Ada refresh token tanpa biometric → **S03** (email/HP sudah terisi).
+- Ada refresh token **dan** biometrik aktif → **S04**. Berhasil → **H01**; gagal 3x atau batal → **S03**.
+- Ada refresh token tanpa biometrik → **S03** (email/HP sudah terisi).
 - Tidak ada token / token kedaluwarsa → **S02**.
 
 ### C. Mengajukan pinjaman (happy path)

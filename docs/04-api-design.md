@@ -59,21 +59,23 @@ Untuk `422 VALIDATION_ERROR`, detail per field ada di `errors: [{ "field": "amou
 | POST | `/auth/otp/send` | R02, S05 | Kirim ulang OTP (maks. 1x / 60 detik) |
 | POST | `/auth/otp/verify` | R02 | Verifikasi OTP; token sesi diberikan setelah kedua channel valid |
 | POST | `/auth/login` | S03 | Login password |
-| POST | `/auth/token/refresh` | S04, semua layar | Rotasi refresh token: login biometric, dan otomatis saat access token kedaluwarsa |
+| POST | `/auth/token/refresh` | S04, semua layar | Rotasi refresh token: login biometrik, dan otomatis saat access token kedaluwarsa |
 | POST | `/auth/logout` | T03 | Cabut token perangkat ini |
 | POST | `/auth/password/forgot` | S05 | Minta OTP reset password |
 | POST | `/auth/password/reset` | S05 | Set password baru, cabut semua sesi |
+| PATCH | `/auth/register/contact` | R02 | Ganti email / nomor HP akun yang belum terverifikasi, lalu kirim OTP baru |
 
 ### Profile & KYC
 
 | Method | Path | Layar | Keterangan |
 |--------|------|-------|------------|
 | GET | `/me` | S03, T03 | Data akun + `onboarding_step` untuk melanjutkan registrasi |
-| PUT | `/me/profile` | R03 | Simpan data diri (draft, boleh diulang sampai KYC `VERIFIED`) |
+| PUT | `/me/profile` | R03 | Simpan data diri (draft; boleh diulang selama KYC `NOT_SUBMITTED` atau `REJECTED`) |
 | POST | `/me/kyc/documents/upload-url` | R04, R05 | Presigned URL upload KTP / selfie |
 | POST | `/me/kyc/submit` | R06 | Kirim KYC → `PENDING` (202) |
 | GET | `/me/kyc` | H01, M01, T03 | Status KYC + alasan penolakan |
-| PUT | `/me/devices/current` | R08, T03 | Push token & status biometric perangkat |
+| PUT | `/me/devices/current` | R08, T03 | Push token & status biometrik perangkat |
+| PUT | `/me/password` | T03 | Ubah password (wajib password lama), cabut sesi di perangkat lain |
 | GET | `/banks` | L02 | Daftar bank |
 | GET / POST | `/me/bank-accounts` | L01, L02, T03 | Daftar / tambah rekening (inquiry nama ke bank) |
 
@@ -99,6 +101,8 @@ Untuk `422 VALIDATION_ERROR`, detail per field ada di `errors: [{ "field": "amou
 | GET | `/admin/loans?status=MANUAL_REVIEW` | Back-office | Antrean review (FIFO) |
 | GET | `/admin/loans/{loanId}` | Back-office | Detail + hasil scoring + dokumen KYC (dicatat di audit log) |
 | POST | `/admin/loans/{loanId}/decision` | Back-office | Approve / reject pengajuan `MANUAL_REVIEW` |
+| POST | `/admin/loans/{loanId}/cancel` | Back-office (ADMIN) | Batalkan pinjaman `APPROVED` yang gagal dicairkan |
+| GET | `/admin/kyc?status=PENDING` | Back-office | Antrean verifikasi KYC manual (FIFO) |
 | POST | `/admin/kyc/{verificationId}/decision` | Back-office | Approve / reject KYC manual |
 | POST | `/webhooks/payment-gateway` | Payment gateway | Callback pencairan & pembayaran (signature HMAC, idempoten) |
 
@@ -114,6 +118,7 @@ Untuk `422 VALIDATION_ERROR`, detail per field ada di `errors: [{ "field": "amou
 | `ACCOUNT_LOCKED` | 423 | Hitung mundur sampai `locked_until` (S03) |
 | `SESSION_EXPIRED` | 401 | Hapus token lokal → S03 |
 | `NIK_TAKEN` | 409 | "NIK sudah terdaftar di akun lain" (R03) |
+| `CURRENT_PASSWORD_INVALID` | 400 | "Password lama salah" (T03, Ubah Password) |
 | `PROFILE_LOCKED` | 409 | Data diri terkunci karena KYC sedang/sudah diverifikasi → H01 |
 | `KYC_ALREADY_SUBMITTED` | 409 | KYC sudah dikirim → R07 / H01 |
 | `PROFILE_INCOMPLETE`, `DOCUMENT_NOT_FOUND` | 422 | Arahkan ke langkah yang belum lengkap (R06) |
@@ -126,6 +131,9 @@ Untuk `422 VALIDATION_ERROR`, detail per field ada di `errors: [{ "field": "amou
 | `LOAN_NOT_CANCELLABLE` | 409 | Refresh detail pinjaman (L04) |
 | `LOAN_ALREADY_DECIDED`, `KYC_ALREADY_DECIDED` | 409 | Back-office me-refresh antrean |
 | `RATE_LIMITED` | 429 | Tunggu sesuai `Retry-After` |
+| `VALIDATION_ERROR` | 422 | Tampilkan pesan per field dari `errors[]` |
+| `NOT_FOUND` | 404 | Data tidak ada / bukan milik user → kembali ke layar sebelumnya |
+| `FORBIDDEN` | 403 | Peran back-office tidak berwenang untuk aksi ini |
 
 ## 4.4 Sequence Diagram
 
@@ -140,12 +148,12 @@ Catatan penting:
 - Saat `submit`, server memeriksa (HEAD) bahwa file benar-benar ada dan ukurannya sesuai sebelum membuat verifikasi.
 - Verifikasi e-KYC berjalan di worker; API langsung menjawab `202` agar user tidak menunggu pihak ketiga.
 
-### 4.4.2 Login Password & Biometric (US-02)
+### 4.4.2 Login Password & Biometrik (US-02)
 
-![Sequence login dan biometric](diagrams/04-seq-login.drawio.svg)
+![Sequence login dan biometrik](diagrams/04-seq-login.drawio.svg)
 
 Catatan penting:
-- Biometric **tidak pernah dikirim ke server**. Biometric hanya membuka kunci di Keystore/Keychain yang melindungi refresh token; server melihatnya sebagai refresh token biasa.
+- Biometrik **tidak pernah dikirim ke server**. Biometrik hanya membuka kunci di Keystore/Keychain yang melindungi refresh token; server melihatnya sebagai refresh token biasa.
 - Refresh token dirotasi setiap dipakai. Pemakaian ulang token lama menandakan token bocor, sehingga semua token perangkat itu dicabut.
 - Rate limit login di Redis (per IP dan per identifier) melengkapi penguncian akun di database.
 
@@ -183,7 +191,8 @@ State machine lengkap ada di [0.2 Lifecycle Pinjaman](00-assumptions.md#02-lifec
 | `SUBMITTED` → `APPROVED` / `REJECTED` / `MANUAL_REVIEW` | Worker scoring | event `LoanSubmitted` |
 | `MANUAL_REVIEW` → `APPROVED` / `REJECTED` | Analis | `POST /admin/loans/{id}/decision` |
 | `SUBMITTED` / `MANUAL_REVIEW` → `CANCELLED` | User | `POST /loans/{id}/cancel` |
-| `APPROVED` → `DISBURSED` | Payment gateway | `POST /webhooks/payment-gateway` (`DISBURSEMENT`, `SUCCESS`). `FAILED` → retry 3x, lalu ditangani operasional (status tetap `APPROVED`) |
+| `APPROVED` → `CANCELLED` | Admin (operasional) | `POST /admin/loans/{id}/cancel`, hanya jika pencairan gagal |
+| `APPROVED` → `DISBURSED` | Payment gateway | `POST /webhooks/payment-gateway` (`DISBURSEMENT`, `SUCCESS`) → jadwal cicilan dibuat. `FAILED` → retry 3x, lalu ditangani operasional (status tetap `APPROVED`) |
 | `DISBURSED` → `PAID_OFF` | Payment gateway | webhook `REPAYMENT` untuk cicilan terakhir |
 
 Setiap transisi menulis `loan_status_histories` dan event ke `outbox_events` dalam transaksi yang sama.

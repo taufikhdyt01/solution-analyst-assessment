@@ -13,7 +13,7 @@ Project loan_app {
 
 Enum user_status {
   ACTIVE
-  LOCKED   [note: 'terkunci sementara karena salah password']
+  LOCKED   [note: 'diblokir manual oleh admin (indikasi fraud / permintaan user); penguncian sementara karena salah password memakai locked_until']
   CLOSED   [note: 'akun ditutup user']
 }
 

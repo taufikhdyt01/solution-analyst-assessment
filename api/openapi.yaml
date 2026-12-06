@@ -100,6 +100,33 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /auth/register/contact:
+    patch:
+      tags: [Auth]
+      summary: Ganti email / nomor HP akun yang belum terverifikasi (R02)
+      description: Status verifikasi kontak yang diganti direset dan OTP baru dikirim ke kontak baru.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [registration_token]
+              properties:
+                registration_token: { type: string }
+                email: { type: string, format: email, maxLength: 254 }
+                phone_number: { type: string, pattern: '^\+628[0-9]{8,12}$' }
+      responses:
+        '204': { description: Kontak diganti dan OTP baru dikirim. }
+        '409':
+          description: Email atau nomor HP baru sudah dipakai akun lain (`EMAIL_TAKEN`, `PHONE_TAKEN`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /auth/login:
     post:
       tags: [Auth]
@@ -138,7 +165,7 @@ paths:
   /auth/token/refresh:
     post:
       tags: [Auth]
-      summary: Tukar refresh token dengan pasangan token baru (S01, S04)
+      summary: Tukar refresh token dengan pasangan token baru (S04, semua layar)
       description: |
         Dipakai saat access token kedaluwarsa dan saat login biometric (refresh token dibuka dari
         Keystore/Keychain setelah verifikasi biometric di perangkat). Refresh token dirotasi:
@@ -218,7 +245,7 @@ paths:
   /me:
     get:
       tags: [Profile & KYC]
-      summary: Data akun & status (T03, S01)
+      summary: Data akun & status (S03, T03)
       description: Juga dipakai app untuk menentukan langkah registrasi yang belum selesai (`onboarding_step`).
       responses:
         '200':
@@ -227,6 +254,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/password:
+    put:
+      tags: [Profile & KYC]
+      summary: Ubah password (T03)
+      description: Wajib menyertakan password lama. Semua refresh token di perangkat lain dicabut.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password, minLength: 8, maxLength: 64 }
+      responses:
+        '204': { description: Password diganti. }
+        '400':
+          description: Password lama salah (`CURRENT_PASSWORD_INVALID`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /me/profile:
     put:
@@ -674,6 +726,72 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /admin/loans/{loanId}/cancel:
+    post:
+      tags: [Admin]
+      summary: Batalkan pinjaman APPROVED yang gagal dicairkan (peran ADMIN)
+      security:
+        - adminBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LoanId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 255, description: Ditampilkan ke user. }
+      responses:
+        '200':
+          description: Pinjaman dibatalkan (`CANCELLED`); user diberi tahu dan boleh mengajukan lagi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Loan' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pinjaman bukan berstatus `APPROVED` atau dana sudah cair (`LOAN_NOT_CANCELLABLE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /admin/kyc:
+    get:
+      tags: [Admin]
+      summary: Antrean verifikasi KYC manual (back-office)
+      security:
+        - adminBearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/KycStatus' }
+          example: PENDING
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Daftar verifikasi, terlama di atas (FIFO).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        verification_id: { type: string, format: uuid }
+                        full_name: { type: string }
+                        face_match_score: { type: number, example: 64.5 }
+                        submitted_at: { type: string, format: date-time }
+                  next_cursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /admin/kyc/{verificationId}/decision:
     post:
       tags: [Admin]
@@ -880,11 +998,15 @@ components:
         identifier: { type: string, description: Untuk OTP lupa password. }
     OtpVerifyRequest:
       type: object
-      required: [registration_token, channel, code]
+      required: [registration_token, channel, code, device]
       properties:
         registration_token: { type: string }
         channel: { type: string, enum: [EMAIL, SMS] }
         code: { type: string, pattern: '^[0-9]{6}$', example: '482913' }
+        device:
+          allOf:
+            - $ref: '#/components/schemas/DeviceInfo'
+          description: Dipakai saat token pertama diterbitkan (setelah channel kedua terverifikasi).
     OtpVerifyResponse:
       type: object
       properties:

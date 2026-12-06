@@ -32,7 +32,7 @@ Kode OTP dan counter rate limit tidak disimpan di PostgreSQL, melainkan di Redis
 | `users` → `loans` | 1 : N | Riwayat pinjaman. **Maksimal 1 pinjaman aktif** (lihat 3.4). |
 | `loan_products` → `loans` | 1 : N | Parameter produk (limit, tenor, bunga). |
 | `loans` → `credit_assessments` | 1 : 1 | Hasil scoring per pengajuan. |
-| `loans` → `installments` | 1 : N | Jadwal cicilan, dibuat saat status `APPROVED`. |
+| `loans` → `installments` | 1 : N | Jadwal cicilan, dibuat saat dana cair (`DISBURSED`) sehingga jatuh tempo pertama dihitung dari tanggal pencairan sebenarnya. |
 | `installments` → `payments` | 1 : N | Satu cicilan bisa dibayar lebih dari sekali (bayar sebagian). |
 | `loans` → `loan_status_histories` | 1 : N | Jejak setiap perubahan status (audit). |
 | `users` → `devices` → `refresh_tokens` | 1 : N : N | Token terikat ke perangkat; logout satu perangkat tidak memengaruhi perangkat lain. |
@@ -48,7 +48,7 @@ Tipe data lengkap tiap kolom ada di diagram dan file DBML. Tabel di bawah menjel
 | Tabel | Fungsi | Kolom penting |
 |-------|--------|---------------|
 | `users` | Akun peminjam. | `email`, `phone_number` (E.164) unik; `password_hash` (Argon2id); `email_verified_at` / `phone_verified_at` terisi setelah OTP; `kyc_status` salinan status KYC terakhir supaya cek "boleh mengajukan?" tidak perlu join; `failed_login_count` + `locked_until` untuk penguncian setelah 5x salah password. |
-| `devices` | Perangkat yang pernah login. | `device_id` dibuat app saat install; `push_token` untuk FCM/APNs; `biometric_enabled` menandai perangkat yang mengaktifkan login biometric. Unik per (`user_id`, `device_id`). |
+| `devices` | Perangkat yang pernah login. | `device_id` dibuat app saat install; `push_token` untuk FCM/APNs; `biometric_enabled` menandai perangkat yang mengaktifkan login biometrik. Unik per (`user_id`, `device_id`). |
 | `refresh_tokens` | Refresh token per perangkat. | Hanya `token_hash` (SHA-256) yang disimpan; `replaced_by` menautkan ke token pengganti saat rotasi. Jika token lama dipakai lagi (indikasi pencurian), seluruh rantai token perangkat itu dicabut. |
 | `consents` | Persetujuan syarat & ketentuan, kebijakan privasi, dan pemrosesan data (UU PDP). | `consent_type`, `version`, `agreed_at`, `ip_address`. |
 
@@ -92,7 +92,9 @@ CREATE UNIQUE INDEX uq_loans_one_active_per_user
     ON loans (user_id)
     WHERE status IN ('SUBMITTED', 'MANUAL_REVIEW', 'APPROVED', 'DISBURSED');
 
--- BR-09 & BR-10: batas nominal dan tenor sebagai pengaman terakhir (aturan utamanya di loan_products).
+-- BR-09 & BR-10: batas atas kebijakan/regulasi sebagai pengaman terakhir. Nilai operasional tetap diatur di
+-- loan_products (BR-11) dan boleh diubah tanpa deploy selama masih di dalam batas ini; menaikkan batas atasnya
+-- sengaja harus lewat migration karena perubahan limit pinjaman butuh persetujuan risk & compliance.
 ALTER TABLE loans
     ADD CONSTRAINT ck_loans_amount CHECK (amount BETWEEN 1000000 AND 12000000 AND amount % 100000 = 0),
     ADD CONSTRAINT ck_loans_tenor  CHECK (tenor_months BETWEEN 1 AND 12);

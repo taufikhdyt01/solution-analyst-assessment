@@ -18,7 +18,7 @@ Gambaran sistem dari luar: siapa yang memakai dan sistem eksternal apa saja yang
 
 | Container | Tanggung jawab |
 |-----------|----------------|
-| **Mobile App** | UI peminjam, validasi input di sisi client, secure storage untuk token, prompt biometric, upload foto langsung ke object storage. |
+| **Mobile App** | UI peminjam, validasi input di sisi client, secure storage untuk token, prompt biometrik, upload foto langsung ke object storage. |
 | **Back-office Web** | Antrean manual review, verifikasi KYC manual, melihat detail peminjam. Akses dibatasi per peran (RBAC). |
 | **WAF + Load Balancer** | TLS termination, proteksi OWASP (SQLi, XSS), rate limiting per IP, membagi beban ke instance API. |
 | **API Server** | Semua endpoint REST. Stateless, jadi bisa di-scale horizontal. Menjalankan logika sinkron: validasi, simpan data, cek aturan satu pinjaman aktif. |
@@ -41,7 +41,7 @@ Aturan antar modul:
 
 | Pertimbangan | Modular monolith | Microservices |
 |--------------|------------------|---------------|
-| Konsistensi data (aturan satu pinjaman aktif, approve + buat jadwal cicilan) | Cukup satu transaksi database | Perlu saga / distributed transaction |
+| Konsistensi data (aturan satu pinjaman aktif, pencairan + buat jadwal cicilan) | Cukup satu transaksi database | Perlu saga / distributed transaction |
 | Ukuran tim di fase awal | Cocok untuk 1–2 tim | Butuh tim platform & DevOps yang matang |
 | Biaya operasional | Satu pipeline deploy, satu service yang dimonitor | Banyak service, service mesh, tracing lintas service |
 | Skalabilitas | API dan Worker di-scale terpisah; sudah cukup untuk ratusan ribu user | Lebih granular, tapi belum dibutuhkan |
@@ -51,7 +51,7 @@ Aturan antar modul:
 
 | Layer | Teknologi | Alasan |
 |-------|-----------|--------|
-| Mobile | Flutter (Dart), state management Bloc, `local_auth`, `flutter_secure_storage` | Satu codebase Android & iOS; plugin biometric dan secure storage sudah matang. |
+| Mobile | Flutter (Dart), state management Bloc, `local_auth`, `flutter_secure_storage` | Satu codebase Android & iOS; plugin biometrik dan secure storage sudah matang. |
 | Back-office | React + TypeScript | Ekosistem komponen tabel/form untuk aplikasi internal. |
 | Backend | Go | Performa tinggi, konsumsi memori kecil, concurrency bawaan untuk worker. |
 | Database | PostgreSQL 16 | ACID untuk data keuangan; partial unique index untuk aturan satu pinjaman aktif; `NUMERIC` untuk nominal uang. |
@@ -74,7 +74,7 @@ Kode dikelompokkan per fitur (`auth`, `registration`, `dashboard`, `loan`, `prof
 |------|---------|
 | Transport | TLS 1.2+ di semua koneksi; certificate pinning di mobile app. |
 | Autentikasi | Password di-hash dengan **Argon2id**. Access token JWT berumur 15 menit; refresh token opaque berumur 30 hari, dirotasi setiap dipakai, disimpan sebagai hash di DB dan terikat ke `device_id`. |
-| Biometric | Biometric hanya membuka refresh token di Keystore/Keychain (key dengan flag *user authentication required*). Server cukup tahu bahwa device tersebut mengaktifkan biometric; data sidik jari/wajah tidak pernah keluar dari perangkat. |
+| Biometrik | Saat biometrik diaktifkan, app membuat **key pair asimetris** di Keystore/Keychain; private key diberi flag *user authentication required*. Refresh token dienkripsi dengan public key (tanpa prompt), sehingga token hasil rotasi bisa disimpan diam-diam setiap kali refresh; dekripsi dengan private key hanya bisa setelah verifikasi biometrik. Server cukup tahu bahwa device tersebut mengaktifkan biometrik; data sidik jari/wajah tidak pernah keluar dari perangkat. |
 | OTP & brute force | OTP 6 digit, TTL 5 menit, maks. 3x salah; resend dibatasi 1x per 60 detik. Login dikunci 30 menit setelah 5x salah. |
 | Data pribadi | Enkripsi at-rest di DB dan object storage. Kolom NIK dienkripsi di level aplikasi (AES-256-GCM) dan disimpan juga sebagai hash (HMAC) untuk cek keunikan. NIK ditampilkan termasking di semua UI. |
 | File KTP & selfie | Bucket private; upload & download hanya via presigned URL 5 menit; validasi tipe file dan ukuran di server. |

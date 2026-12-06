@@ -32,7 +32,7 @@ Wireframe low-fidelity untuk enam layar inti. Warna dan tipografi final mengikut
 
 - Layar berisi data pribadi (R03–R06, L03, L07, T03) memakai `FLAG_SECURE` (Android) / proteksi snapshot (iOS): tidak bisa di-screenshot atau direkam, dan konten disamarkan di app switcher.
 - NIK dan nomor rekening selalu ditampilkan termasking (`3174**********01`, `******7890`).
-- App yang berada di background lebih dari 5 menit meminta verifikasi ulang (biometric jika aktif, atau password) saat dibuka kembali.
+- App yang berada di background lebih dari 5 menit meminta verifikasi ulang (biometrik jika aktif, atau password) saat dibuka kembali.
 - Perangkat root/jailbreak atau app hasil modifikasi diblokir di S01 dengan pesan penjelasan.
 
 ### Aksesibilitas
@@ -48,8 +48,8 @@ Wireframe low-fidelity untuk enam layar inti. Warna dan tipografi final mengikut
 | | |
 |-|-|
 | **Tujuan** | Menentukan layar awal secepat mungkin (target < 2 detik). |
-| **Saat dibuka** | 1) Cek integritas perangkat (root/jailbreak). 2) Cek versi app minimum (dari remote config). 3) Baca refresh token & status biometric dari secure storage. |
-| **Navigasi** | Perangkat tidak aman → layar blokir. Versi di bawah minimum → layar **Update Wajib** dengan tombol ke store. Ada token + biometric aktif → S04. Ada token tanpa biometric → S03 (identifier terisi). Tidak ada token → S02. Ada push notification yang membuka app → setelah login diteruskan ke deep link. |
+| **Saat dibuka** | 1) Cek integritas perangkat (root/jailbreak). 2) Cek versi app minimum (dari remote config). 3) Baca refresh token & status biometrik dari secure storage. |
+| **Navigasi** | Perangkat tidak aman → layar blokir. Versi di bawah minimum → layar **Update Wajib** dengan tombol ke store. Ada token + biometrik aktif → S04. Ada token tanpa biometrik → S03 (identifier terisi). Tidak ada token → S02. Ada push notification yang membuka app → setelah login diteruskan ke deep link. |
 
 ### S02 Welcome
 
@@ -63,22 +63,22 @@ Carousel 3 slide singkat (pinjaman hingga Rp12 juta, tenor sampai 12 bulan, pros
 | Password | Password | Wajib; ikon mata untuk tampilkan/sembunyikan |
 | Lupa password? | Link | → S05 |
 | Masuk | Primary button | Aktif jika kedua field terisi |
-| Masuk dengan Biometric | Secondary button | Hanya tampil jika biometric aktif di perangkat ini → S04 |
+| Masuk dengan Biometrik | Secondary button | Hanya tampil jika biometrik aktif di perangkat ini → S04 |
 | Belum punya akun? Daftar | Link | → R01 |
 
 **Perilaku**
-- Tap **Masuk** → `POST /auth/login`. Berhasil: simpan token di secure storage; jika akun belum selesai registrasi (`GET /me` → `onboarding_step ≠ DONE`) → lanjut ke langkah tersebut; jika perangkat mendukung biometric, belum aktif, dan belum pernah ditawarkan → R08; selain itu → H01.
+- Tap **Masuk** → `POST /auth/login`. Berhasil: simpan token di secure storage; jika akun belum selesai registrasi (`GET /me` → `onboarding_step ≠ DONE`) → lanjut ke langkah tersebut; jika perangkat mendukung biometrik, belum aktif, dan belum pernah ditawarkan → R08; selain itu → H01.
 - `OTP_VERIFICATION_REQUIRED` → simpan `registration_token` dari `details` → R02 (OTP sudah dikirim ulang).
 - `INVALID_CREDENTIALS` → pesan umum di atas form "Email/nomor HP atau password salah" (tidak menyebut mana yang salah), field password dikosongkan.
 - `ACCOUNT_LOCKED` → form dinonaktifkan dengan hitung mundur sampai `locked_until`, plus link Lupa Password.
 - `RATE_LIMITED` → pesan "Terlalu banyak percobaan, coba lagi dalam N detik".
 
-### S04 Prompt Biometric
+### S04 Prompt Biometrik
 
 Dialog sistem (`BiometricPrompt` / `LocalAuthentication`) dengan judul "Masuk ke XYZ".
 - Berhasil → refresh token dibuka dari Keystore → `POST /auth/token/refresh` → H01 (atau deep link tertunda).
 - Batal, atau gagal 3 kali → S03.
-- Biometric di perangkat berubah (sidik jari baru ditambahkan) sehingga kunci Keystore tidak valid → hapus token lokal, nonaktifkan biometric, S03 dengan pesan "Demi keamanan, silakan masuk dengan password."
+- Biometrik di perangkat berubah (sidik jari baru ditambahkan) sehingga kunci Keystore tidak valid → hapus token lokal, nonaktifkan biometrik, S03 dengan pesan "Demi keamanan, silakan masuk dengan password."
 - `SESSION_EXPIRED` dari server → S03.
 
 ### S05 Lupa Password
@@ -111,9 +111,9 @@ Indikator langkah "Langkah N dari 6" tampil di R01–R06. Tombol back kembali ke
 - Dua bagian berurutan: **Verifikasi email** lalu **Verifikasi nomor HP**, masing-masing menampilkan tujuan yang dimasking (`bu***@example.com`, `+62 812-****-7890`).
 - Input 6 kotak digit; paste dan autofill SMS (SMS Retriever API / iOS one-time-code) didukung. Kode dikirim otomatis saat digit ke-6 terisi → `POST /auth/otp/verify`.
 - **Kirim ulang** aktif setelah hitung mundur 60 detik → `POST /auth/otp/send`.
-- `OTP_INVALID` → kotak bergetar dan dikosongkan, pesan "Kode salah, sisa N percobaan". Setelah 3x salah atau `OTP_EXPIRED` → pesan "Kode kedaluwarsa, kirim ulang kode".
+- `OTP_INVALID` → kotak bergetar dan dikosongkan, pesan "Kode salah, sisa N percobaan". Setelah 3x salah → "Kode sudah tidak berlaku, kirim ulang kode"; `OTP_EXPIRED` → "Kode kedaluwarsa, kirim ulang kode".
 - Kedua channel terverifikasi → token disimpan → R03.
-- Link "Ubah nomor/email" kembali ke R01 dengan isian sebelumnya.
+- Link "Ubah nomor/email" membuka bottom sheet untuk mengganti kontak yang salah → `PATCH /auth/register/contact` (memakai `registration_token`); status verifikasi kontak itu direset dan OTP baru dikirim.
 
 ### R03 Data Diri
 
@@ -152,11 +152,11 @@ Indikator langkah "Langkah N dari 6" tampil di R01–R06. Tombol back kembali ke
 
 ### R07 Registrasi Berhasil
 
-Ilustrasi sukses, teks "Data kamu sedang diverifikasi, biasanya selesai dalam beberapa menit. Kami akan mengabari lewat notifikasi." Tombol **Lanjut** → R08 (jika perangkat mendukung biometric) atau H01. Izin push notification diminta di sini, dengan penjelasan manfaatnya.
+Ilustrasi sukses, teks "Data kamu sedang diverifikasi, biasanya selesai dalam beberapa menit. Kami akan mengabari lewat notifikasi." Tombol **Lanjut** → R08 (jika perangkat mendukung biometrik) atau H01. Izin push notification diminta di sini, dengan penjelasan manfaatnya.
 
-### R08 Aktivasi Biometric
+### R08 Aktivasi Biometrik
 
-Ditawarkan sekali setelah registrasi/login pertama jika perangkat mendukung. **Aktifkan** → prompt biometric OS → buat kunci Keystore & enkripsi refresh token → `PUT /me/devices/current {biometric_enabled: true}` → H01. **Nanti saja** → H01 (bisa diaktifkan kemudian di T03).
+Ditawarkan sekali setelah registrasi/login pertama jika perangkat mendukung. **Aktifkan** → prompt biometrik OS → buat kunci Keystore & enkripsi refresh token → `PUT /me/devices/current {biometric_enabled: true}` → H01. **Nanti saja** → H01 (bisa diaktifkan kemudian di T03).
 
 ## 5.5 Menu Utama
 
@@ -167,7 +167,7 @@ Ditawarkan sekali setelah registrasi/login pertama jika perangkat mendukung. **A
 | Sapaan | Selalu | "Halo, {nama depan}" |
 | Banner status KYC | KYC `PENDING` / `REJECTED` | `PENDING`: "Data kamu sedang diverifikasi". `REJECTED`: alasan + tombol **Perbaiki Data** |
 | Kartu Sisa Utang | Ada pinjaman `DISBURSED` | `outstanding_amount`, progress cicilan "ke-N dari M", nomor pinjaman → L07 |
-| Kartu Tagihan Bulan Ini | Ada cicilan belum lunas | Nominal, jatuh tempo, badge **H-3** (≤ 3 hari, kuning) atau **Terlambat** (merah, status `OVERDUE`); link "Lihat jadwal cicilan" → L07 |
+| Kartu Tagihan Berikutnya | Ada cicilan belum lunas | Nominal, jatuh tempo, badge **H-3** (≤ 3 hari, kuning) atau **Terlambat** (merah, status `OVERDUE`); link "Lihat jadwal cicilan" → L07 |
 | Kartu Status Pengajuan | Pinjaman `SUBMITTED` / `MANUAL_REVIEW` / `APPROVED` | Status + estimasi → L04 / L05 |
 | Empty state | Tidak ada pinjaman aktif | Ilustrasi + "Butuh dana? Pinjam hingga Rp12.000.000 dengan tenor sampai 12 bulan"; jika pernah meminjam, tampil juga link "Lihat riwayat pinjaman" → T01 |
 | Tombol Ajukan Pinjaman | Selalu | Lihat perilaku di bawah |
@@ -194,7 +194,7 @@ Bottom sheet modal, ditutup dengan tombol atau swipe down.
 
 ### T01 Riwayat Pinjaman
 
-Daftar kartu pinjaman (nomor, nominal, tenor, tanggal, badge status berwarna + teks), terbaru di atas, dengan infinite scroll (`GET /loans`, cursor). Tab filter **Aktif** / **Selesai**. Empty state: "Belum ada pinjaman". Tap kartu → L07 (atau L04 jika masih diproses).
+Daftar kartu pinjaman (nomor, nominal, tenor, tanggal, badge status berwarna + teks), terbaru di atas, dengan infinite scroll (`GET /loans`, cursor). Tab filter **Aktif** / **Selesai**. Empty state: "Belum ada pinjaman". Tap kartu → L04 jika masih diproses (`SUBMITTED` / `MANUAL_REVIEW`), L06 jika `REJECTED`, selain itu L07.
 
 ### T02 Notifikasi
 
@@ -202,7 +202,7 @@ Daftar notifikasi (`GET /notifications`); yang belum dibaca bertanda titik dan t
 
 ### T03 Profil & Pengaturan
 
-Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya** (daftar + tambah → L02); toggle **Login dengan Biometric** (aktif → alur R08; nonaktif → hapus kunci Keystore + `PUT /me/devices/current {biometric_enabled: false}`); **Ubah Password**; **Bantuan & Kontak CS**; **Syarat & Ketentuan**, **Kebijakan Privasi**; versi app; **Keluar** (dialog konfirmasi → `POST /auth/logout` → hapus data lokal → S03). Data diri tidak dapat diubah dari app setelah KYC `VERIFIED`; perubahan melalui CS.
+Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya** (daftar + tambah → L02); toggle **Login dengan Biometrik** (aktif → alur R08; nonaktif → hapus kunci Keystore + `PUT /me/devices/current {biometric_enabled: false}`); **Ubah Password** (password lama + baru → `PUT /me/password`; sesi di perangkat lain otomatis keluar); **Bantuan & Kontak CS**; **Syarat & Ketentuan**, **Kebijakan Privasi**; versi app; **Keluar** (dialog konfirmasi → `POST /auth/logout` → hapus data lokal → S03). Data diri tidak dapat diubah dari app setelah KYC `VERIFIED`; perubahan melalui CS.
 
 ## 5.6 Pinjaman
 
@@ -236,13 +236,13 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 
 | Elemen | Aturan |
 |--------|--------|
-| Ringkasan | Nominal, tenor, bunga, cicilan per bulan, total pengembalian, jatuh tempo pertama, rekening (termasking), tujuan |
+| Ringkasan | Nominal, tenor, bunga, cicilan per bulan, total pengembalian, perkiraan jatuh tempo pertama, rekening (termasking), tujuan |
 | Link Perjanjian Pinjaman & Ringkasan Biaya | Membuka dokumen di bottom sheet; versi dokumen dikirim sebagai `agreement_version` |
 | Checkbox persetujuan | Wajib dicentang |
 | Ajukan Sekarang | Aktif setelah checkbox dicentang |
 
 **Perilaku**
-- Tap **Ajukan Sekarang** → verifikasi ulang identitas (biometric jika aktif, atau input password) → `POST /loans` dengan `Idempotency-Key` yang dibuat sekali saat layar dibuka.
+- Tap **Ajukan Sekarang** → verifikasi ulang identitas (biometrik jika aktif, atau input password) → `POST /loans` dengan `Idempotency-Key` yang dibuat sekali saat layar dibuka.
 - Timeout / koneksi putus → retry otomatis 1x dengan key yang sama (server tidak akan membuat pinjaman ganda), lalu tampil **Coba lagi** dengan key yang sama.
 - `202` → L04 (riwayat navigasi L01–L03 dihapus agar back tidak kembali ke form).
 - `ACTIVE_LOAN_EXISTS` / `REAPPLY_COOLDOWN` → M02. `KYC_NOT_VERIFIED` → M01. `AMOUNT_OUT_OF_RANGE` / `INVALID_TENOR` / `BANK_ACCOUNT_INVALID` → kembali ke L01 dengan pesan di field (aturan produk berubah sejak layar dibuka).
@@ -260,7 +260,7 @@ Berisi: nama, email, nomor HP, NIK termasking, badge status KYC; **Rekening Saya
 
 - Ilustrasi sukses, nominal disetujui, rekening tujuan, estimasi pencairan ("Dana dikirim maksimal 1 hari kerja").
 - Info: "Konfirmasi juga sudah dikirim ke email dan nomor HP kamu."
-- Ringkasan cicilan pertama (nominal & jatuh tempo).
+- Estimasi cicilan pertama (nominal & perkiraan jatuh tempo). Jadwal final dibuat saat dana cair, dihitung dari tanggal pencairan.
 - Tombol **Lihat Detail Pinjaman** → L07; **Kembali ke Beranda** → H01.
 - Setelah dana cair (`DISBURSED`), membuka notifikasi yang sama langsung menuju L07.
 
