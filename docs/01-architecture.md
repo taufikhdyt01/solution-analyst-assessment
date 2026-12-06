@@ -8,7 +8,9 @@ Gambaran sistem dari luar: siapa yang memakai dan sistem eksternal apa saja yang
 
 ## 1.2 Container Diagram
 
-![Container diagram](diagrams/01-container.drawio.svg)
+![Container diagram](diagrams/01-architecture-stack.png)
+
+*Dibuat dengan [stack-diagram](https://github.com/caru-ini/stack-diagram) memakai logo resmi. Source-nya [`01-architecture-stack.html`](diagrams/01-architecture-stack.html), satu file self-contained yang bisa dibuka langsung di browser.*
 
 ### Tanggung Jawab Tiap Container
 

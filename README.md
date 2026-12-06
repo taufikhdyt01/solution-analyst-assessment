@@ -1,7 +1,7 @@
 # Aplikasi Pinjaman Online PT. XYZ — Application Design
 
 Dokumen desain untuk technical assessment **Solution Analyst**: aplikasi mobile pinjaman online PT. XYZ.
-Diagram dibuat dengan [draw.io](https://www.drawio.com/) dan disimpan sebagai `.drawio.svg` di [`docs/diagrams/`](docs/diagrams/). File ini tampil sebagai gambar di GitHub dan tetap bisa diedit langsung di draw.io. ERD ditulis dalam [DBML](https://dbml.dbdiagram.io/) dan bisa dibuka di [dbdiagram.io](https://dbdiagram.io/).
+Diagram dibuat dengan [draw.io](https://www.drawio.com/) dan disimpan sebagai `.drawio.svg` di [`docs/diagrams/`](docs/diagrams/). File ini tampil sebagai gambar di GitHub dan tetap bisa diedit langsung di draw.io. ERD ditulis dalam [DBML](https://dbml.dbdiagram.io/) dan bisa dibuka di [dbdiagram.io](https://dbdiagram.io/). Container diagram arsitektur dibuat dengan [stack-diagram](https://github.com/caru-ini/stack-diagram).
 
 ## Daftar Isi
 
